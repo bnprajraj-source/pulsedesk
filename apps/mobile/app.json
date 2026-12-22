@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "PulseDesk",
+    "slug": "pulsedesk",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#0f766e"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "dev.pulsedesk.app"
+    }
+  }
+}

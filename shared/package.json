@@ -1,0 +1,19 @@
+{
+  "name": "@pulsedesk/shared",
+  "version": "0.1.0",
+  "private": true,
+  "main": "types/index.ts",
+  "types": "types/index.ts",
+  "exports": {
+    ".": "./types/index.ts",
+    "./types": "./types/index.ts",
+    "./types/*": "./types/*",
+    "./constants": "./constants/index.ts",
+    "./constants/*": "./constants/*",
+    "./validation": "./validation/index.ts",
+    "./validation/*": "./validation/*"
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
+  }
+}

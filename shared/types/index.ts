@@ -1,0 +1,223 @@
+// PulseDesk shared domain types — used by web, mobile and server.
+// These mirror the PostgreSQL schema in supabase/migrations.
+
+export type UserRole = "ADMIN" | "ENGINEER" | "EMPLOYEE" | "VIEWER";
+export type TicketStatus = "Open" | "In Progress" | "Pending" | "Resolved" | "Closed";
+export type TicketPriority = "Low" | "Medium" | "High" | "Critical";
+export type IncidentStatus = "Investigating" | "Identified" | "Monitoring" | "Resolved" | "Closed";
+export type AlertStatus = "Open" | "Acknowledged" | "Resolved" | "Escalated";
+export type AlertType =
+  | "CPU_THRESHOLD"
+  | "MEMORY_THRESHOLD"
+  | "DISK_THRESHOLD"
+  | "SERVER_DOWN"
+  | "WEBSITE_DOWN"
+  | "API_RESPONSE_TIME";
+export type MetricSource = "agent" | "probe" | "demo";
+
+export interface Profile {
+  id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  avatar_url: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Ticket {
+  id: string;
+  number: number;
+  title: string;
+  description: string | null;
+  category: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  requester_id: string;
+  assignee_id: string | null;
+  sla_policy_id: string | null;
+  due_at: string | null;
+  resolved_at: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+  requester?: Pick<Profile, "id" | "full_name" | "email"> | null;
+  assignee?: Pick<Profile, "id" | "full_name" | "email"> | null;
+}
+
+export interface TicketComment {
+  id: string;
+  ticket_id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+  author?: Pick<Profile, "id" | "full_name" | "avatar_url"> | null;
+}
+
+export interface TicketAttachment {
+  id: string;
+  ticket_id: string;
+  uploader_id: string;
+  file_name: string;
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+export interface Server {
+  id: string;
+  name: string;
+  hostname: string;
+  environment: string;
+  cpu_threshold: number;
+  memory_threshold: number;
+  disk_threshold: number;
+  response_time_threshold_ms: number;
+  health_check_url: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  latest_metric?: ServerMetric | null;
+}
+
+export interface ServerMetric {
+  id: string;
+  server_id: string;
+  cpu_percent: number;
+  memory_percent: number;
+  disk_percent: number;
+  network_rx_bytes: number;
+  network_tx_bytes: number;
+  uptime_seconds: number;
+  api_response_time_ms: number | null;
+  is_available: boolean;
+  source: MetricSource;
+  collected_at: string;
+}
+
+export interface Incident {
+  id: string;
+  title: string;
+  description: string | null;
+  priority: TicketPriority;
+  status: IncidentStatus;
+  root_cause: string | null;
+  resolution_notes: string | null;
+  server_id: string | null;
+  assignee_id: string | null;
+  related_ticket_id: string | null;
+  started_at: string;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+  server?: Pick<Server, "id" | "name"> | null;
+  assignee?: Pick<Profile, "id" | "full_name"> | null;
+  related_ticket?: Pick<Ticket, "id" | "number" | "title"> | null;
+}
+
+export interface Alert {
+  id: string;
+  server_id: string | null;
+  incident_id: string | null;
+  alert_type: AlertType | string;
+  severity: TicketPriority;
+  message: string;
+  status: AlertStatus;
+  acknowledged_by: string | null;
+  acknowledged_at: string | null;
+  escalated_at: string | null;
+  opened_at: string;
+  resolved_at: string | null;
+  server?: Pick<Server, "id" | "name"> | null;
+  acknowledged_by_profile?: Pick<Profile, "id" | "full_name"> | null;
+}
+
+export interface Notification {
+  id: string;
+  recipient_id: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface SlaPolicy {
+  id: string;
+  name: string;
+  priority: TicketPriority;
+  response_minutes: number;
+  resolution_minutes: number;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AuditLog {
+  id: string;
+  actor_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  metadata: Record<string, unknown>;
+  ip_address: string | null;
+  created_at: string;
+  actor?: Pick<Profile, "id" | "full_name" | "email"> | null;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+export interface TicketStats {
+  total: number;
+  open: number;
+  in_progress: number;
+  pending: number;
+  resolved: number;
+  closed: number;
+  by_priority: Record<TicketPriority, number>;
+  by_category: Array<{ category: string; count: number }>;
+}
+
+export interface AnalyticsOverview {
+  tickets: TicketStats;
+  incidents: { total: number; active: number; resolved: number; mttr_hours: number | null };
+  alerts: { total: number; open: number; critical: number };
+  uptime_percent: number | null;
+  sla: { compliance_percent: number | null; breached: number; within_sla: number };
+}
+
+export interface EngineerPerformanceRow {
+  engineer_id: string;
+  full_name: string;
+  assigned: number;
+  resolved: number;
+  avg_resolution_hours: number | null;
+  open_critical: number;
+}
+
+export interface TrendPoint {
+  bucket: string;
+  count: number;
+}
+
+/** Server → client Socket.IO event map. Single real-time transport for operational events. */
+export interface ServerToClientEvents {
+  "notification": (payload: Notification) => void;
+  "alert:new": (payload: Alert) => void;
+  "alert:updated": (payload: Alert) => void;
+  "ticket:created": (payload: Ticket) => void;
+  "ticket:updated": (payload: Ticket) => void;
+  "incident:created": (payload: Incident) => void;
+  "incident:updated": (payload: Incident) => void;
+  "metric:new": (payload: ServerMetric) => void;
+}
+
+export interface ClientToServerEvents {
+  "join:dashboard": () => void;
+}

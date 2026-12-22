@@ -1,0 +1,19 @@
+{
+  "name": "pulsedesk",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": ["apps/*", "server", "shared"],
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@pulsedesk/web",
+    "dev:server": "npm run dev --workspace=@pulsedesk/server",
+    "dev:mobile": "npm run start --workspace=@pulsedesk/mobile",
+    "build": "npm run build --workspace=@pulsedesk/server && npm run build --workspace=@pulsedesk/web",
+    "typecheck": "npm run build --workspace=@pulsedesk/server && npm run build --workspace=@pulsedesk/web && npm run typecheck --workspace=@pulsedesk/mobile",
+    "test": "vitest run",
+    "test:server": "npm run test --workspace=@pulsedesk/server"
+  }
+}
