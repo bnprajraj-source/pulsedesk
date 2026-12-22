@@ -2,7 +2,7 @@
 
 **Unified IT Service Desk & Real-Time Infrastructure Observability Suite**
 
-**Live demo:** [PulseDesk](https://pulsedesk-web.onrender.com) · [API health](https://pulsedesk-api-imyh.onrender.com/health)
+**Live demo:** [Frontend](https://pulsedesk-web.onrender.com) · [Backend API](https://pulsedesk-api-imyh.onrender.com) · [API health](https://pulsedesk-api-imyh.onrender.com/health)
 
 PulseDesk is a full-stack, enterprise-style application that combines IT service
 management (tickets, SLA, incidents, audit) with live infrastructure monitoring
