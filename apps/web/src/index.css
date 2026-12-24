@@ -2,14 +2,55 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { --bg: 243 246 245; --surface: 255 255 255; --ink: 16 42 46; --muted: 86 108 112; --line: 214 225 223; --accent: 15 118 110; color-scheme: light; }
-.dark { --bg: 11 27 31; --surface: 18 39 44; --ink: 228 240 238; --muted: 148 173 175; --line: 40 66 71; --accent: 45 170 156; color-scheme: dark; }
+/* ==========================================================================
+   PulseDesk design system — "deep space" cosmic theme
+   Violet / fuchsia aurora · glassmorphism · Sora display type · glow accents
+   ========================================================================== */
 
-body { @apply bg-bg text-ink font-sans; font-size: 14px; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+:root {
+  /* light — "lavender daybreak" */
+  --bg: 246 244 255;
+  --surface: 255 255 255;
+  --ink: 24 18 46;
+  --muted: 110 102 142;
+  --line: 228 222 246;
+  --accent: 124 58 237;
+  --accent2: 217 70 239;
+  color-scheme: light;
+}
+.dark {
+  /* dark — "deep space" */
+  --bg: 9 7 20;
+  --surface: 21 17 42;
+  --ink: 238 234 255;
+  --muted: 158 150 196;
+  --line: 47 39 82;
+  --accent: 139 92 246;
+  --accent2: 217 70 239;
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-bg text-ink font-sans;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* ambient aurora wash + faint star dust behind every page */
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 24%, rgb(255 255 255 / 0.28), transparent 100%),
+    radial-gradient(1.2px 1.2px at 68% 12%, rgb(255 255 255 / 0.2), transparent 100%),
+    radial-gradient(1.4px 1.4px at 84% 64%, rgb(255 255 255 / 0.22), transparent 100%),
+    radial-gradient(1.2px 1.2px at 34% 82%, rgb(255 255 255 / 0.16), transparent 100%),
+    radial-gradient(1000px 560px at 88% -12%, rgb(var(--accent) / 0.16), transparent 62%),
+    radial-gradient(820px 480px at -12% 26%, rgb(var(--accent2) / 0.11), transparent 60%),
+    radial-gradient(900px 520px at 50% 118%, rgb(var(--accent) / 0.13), transparent 65%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
 html { scroll-behavior: smooth; }
 
 /* ---------------------------------------------------------------- focus */
-*:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 4px; }
+*:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 6px; }
 input, select, textarea, button { font: inherit; }
 
 /* ------------------------------------------------------------ scrollbars */
@@ -17,7 +58,7 @@ input, select, textarea, button { font: inherit; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background-color: rgb(var(--line)); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--muted) / 0.7); background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--accent) / 0.6); background-clip: content-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
 
 /* ------------------------------------------------------------- skeletons */
@@ -26,7 +67,7 @@ input, select, textarea, button { font: inherit; }
   position: relative;
   overflow: hidden;
   background-color: rgb(var(--line) / 0.55);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .skeleton::after {
   content: "";
@@ -36,7 +77,7 @@ input, select, textarea, button { font: inherit; }
   background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
   animation: shimmer 1.4s infinite;
 }
-.dark .skeleton::after { background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent); }
+.dark .skeleton::after { background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.08), transparent); }
 
 /* ------------------------------------------------------- theme transition */
 @media (prefers-reduced-motion: no-preference) {
@@ -44,13 +85,242 @@ input, select, textarea, button { font: inherit; }
   .card, .panel, aside, header { transition: background-color 0.18s ease-in-out, border-color 0.18s ease-in-out; }
 }
 
+/* ------------------------------------------------------------ typography */
+.gradient-text {
+  background: linear-gradient(95deg, rgb(var(--ink)) 0%, rgb(var(--accent)) 58%, rgb(var(--accent2)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.display { font-family: "Sora", "Inter", system-ui, sans-serif; }
+
+/* ------------------------------------------------------------- surfaces */
 @layer components {
-  .panel { @apply bg-surface border border-line rounded-lg p-4; }
-  .card { @apply rounded-xl border border-line bg-surface shadow-sm; }
-  .field { @apply w-full bg-surface border border-line rounded-md px-3 py-2; }
-  .input { @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-muted outline-none transition-colors focus:border-accent; }
-  .label { @apply block text-[11px] font-medium uppercase tracking-wider text-muted mb-1; }
-  .btn { @apply bg-accent text-white rounded-md px-4 py-2 font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-ghost { @apply rounded-md border border-line bg-surface px-3 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-bg disabled:cursor-not-allowed disabled:opacity-50; }
-  .caps { @apply text-[11px] font-medium uppercase tracking-wider text-muted; }
+  .card {
+    border-radius: 16px;
+    border: 1px solid rgb(var(--line) / 0.9);
+    background: linear-gradient(165deg, rgb(var(--surface) / 0.96), rgb(var(--surface) / 0.8));
+    backdrop-filter: blur(12px) saturate(130%);
+    -webkit-backdrop-filter: blur(12px) saturate(130%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 14px 34px -20px rgb(var(--accent) / 0.45);
+  }
+  .panel {
+    border-radius: 16px;
+    border: 1px solid rgb(var(--line) / 0.9);
+    background: linear-gradient(165deg, rgb(var(--surface) / 0.96), rgb(var(--surface) / 0.8));
+    backdrop-filter: blur(12px);
+    padding: 1rem;
+    box-shadow: 0 14px 34px -20px rgb(var(--accent) / 0.4);
+  }
+
+  /* glassmorphism overlay (used on hero scenes) */
+  .glass {
+    background: linear-gradient(160deg, rgb(var(--surface) / 0.82), rgb(var(--surface) / 0.62));
+    border: 1px solid rgb(255 255 255 / 0.16);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 24px 60px -24px rgb(0 0 0 / 0.65);
+  }
+
+  .field, .input {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid rgb(var(--line));
+    background: rgb(var(--surface) / 0.72);
+    padding: 0.5rem 0.75rem;
+    font-size: 13px;
+    color: rgb(var(--ink));
+    outline: none;
+    backdrop-filter: blur(6px);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  }
+  .input::placeholder { color: rgb(var(--muted) / 0.75); }
+  .input:focus, .field:focus {
+    border-color: rgb(var(--accent) / 0.75);
+    box-shadow: 0 0 0 3px rgb(var(--accent) / 0.18);
+  }
+
+  .label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: rgb(var(--muted));
+    margin-bottom: 0.3rem;
+  }
+
+  /* pill buttons with the signature violet → fuchsia gradient */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    padding: 0.55rem 1.15rem;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    background: linear-gradient(135deg, rgb(var(--accent)) 0%, rgb(var(--accent2)) 100%);
+    box-shadow: 0 8px 22px -8px rgb(var(--accent) / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.25);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 28px -8px rgb(var(--accent) / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.25); }
+  .btn:active:not(:disabled) { transform: translateY(0); }
+  .btn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    border: 1px solid rgb(var(--line));
+    background: rgb(var(--surface) / 0.6);
+    padding: 0.5rem 1rem;
+    font-size: 13px;
+    font-weight: 500;
+    color: rgb(var(--ink));
+    backdrop-filter: blur(8px);
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+  .btn-ghost:hover:not(:disabled) { border-color: rgb(var(--accent) / 0.5); background: rgb(var(--accent) / 0.1); }
+  .btn-ghost:disabled { cursor: not-allowed; opacity: 0.5; }
+
+  .caps {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: rgb(var(--muted));
+  }
+}
+
+/* ==========================================================================
+   Cinematic hero scene — pure CSS space (login / marketing)
+   ========================================================================== */
+
+.hero-scene {
+  color: #fff;
+  background:
+    radial-gradient(900px 620px at 78% 16%, rgb(124 58 237 / 0.55), transparent 62%),
+    radial-gradient(760px 520px at 8% 78%, rgb(217 70 239 / 0.34), transparent 60%),
+    radial-gradient(700px 460px at 50% 112%, rgb(88 28 135 / 0.75), transparent 70%),
+    linear-gradient(180deg, #0c0620 0%, #150a33 46%, #26114f 100%);
+}
+
+/* twinkling star-field (two layers, offset timing) */
+@keyframes twinkle { from { opacity: 0.45; } to { opacity: 1; } }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+
+.stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.6px 1.6px at 6% 14%, rgb(255 255 255 / 0.9), transparent 100%),
+    radial-gradient(1.2px 1.2px at 18% 42%, rgb(255 255 255 / 0.7), transparent 100%),
+    radial-gradient(1.8px 1.8px at 31% 8%, rgb(255 255 255 / 0.85), transparent 100%),
+    radial-gradient(1.2px 1.2px at 44% 58%, rgb(255 255 255 / 0.55), transparent 100%),
+    radial-gradient(1.5px 1.5px at 57% 22%, rgb(255 255 255 / 0.8), transparent 100%),
+    radial-gradient(1.2px 1.2px at 69% 74%, rgb(255 255 255 / 0.6), transparent 100%),
+    radial-gradient(1.7px 1.7px at 82% 34%, rgb(255 255 255 / 0.85), transparent 100%),
+    radial-gradient(1.2px 1.2px at 93% 86%, rgb(255 255 255 / 0.6), transparent 100%),
+    radial-gradient(1.4px 1.4px at 26% 91%, rgb(255 255 255 / 0.55), transparent 100%),
+    radial-gradient(1.3px 1.3px at 74% 6%, rgb(255 255 255 / 0.75), transparent 100%);
+  animation: twinkle 5s ease-in-out infinite alternate;
+}
+.stars-2 {
+  background-image:
+    radial-gradient(1.1px 1.1px at 12% 66%, rgb(244 214 255 / 0.8), transparent 100%),
+    radial-gradient(1.4px 1.4px at 38% 30%, rgb(244 214 255 / 0.7), transparent 100%),
+    radial-gradient(1.1px 1.1px at 51% 84%, rgb(255 255 255 / 0.6), transparent 100%),
+    radial-gradient(1.3px 1.3px at 64% 48%, rgb(244 214 255 / 0.75), transparent 100%),
+    radial-gradient(1.1px 1.1px at 88% 18%, rgb(255 255 255 / 0.7), transparent 100%),
+    radial-gradient(1.2px 1.2px at 4% 52%, rgb(244 214 255 / 0.65), transparent 100%);
+  animation: twinkle 7s ease-in-out infinite alternate-reverse;
+}
+
+/* ringed gas giant */
+.planet {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 26%, #ffe3fb 0%, #f0a6f7 16%, #c084fc 42%, #8b5cf6 66%, #3b0f7a 100%);
+  box-shadow: inset -38px -30px 80px rgb(0 0 0 / 0.6), 0 0 150px rgb(168 85 247 / 0.4);
+}
+.planet::before {
+  content: "";
+  position: absolute;
+  left: -44%;
+  right: -44%;
+  top: 40%;
+  height: 22%;
+  border: 9px solid rgb(244 114 182 / 0.5);
+  border-radius: 50%;
+  transform: rotate(-16deg);
+  box-shadow: 0 0 24px rgb(232 121 249 / 0.35);
+}
+
+/* soft glowing orbs */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.95), rgb(244 114 182 / 0.65) 38%, rgb(168 85 247 / 0.25) 72%, transparent 100%);
+  box-shadow: 0 0 34px rgb(232 121 249 / 0.45);
+  animation: float 9s ease-in-out infinite;
+}
+
+/* floating glass stat chips (components layer so utilities like `hidden` win) */
+@layer components {
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    border-radius: 14px;
+    padding: 0.6rem 0.9rem;
+    background: rgb(14 9 34 / 0.6);
+    border: 1px solid rgb(255 255 255 / 0.16);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 16px 36px -16px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.16);
+    color: rgb(255 255 255 / 0.92);
+    font-size: 12.5px;
+  }
+
+  /* gradient logo mark */
+  .logo-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    background: linear-gradient(135deg, #8b5cf6 0%, #e879f9 100%);
+    box-shadow: 0 6px 18px -6px rgb(168 85 247 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+}
+
+/* cinematic dashboard header banner */
+.hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgb(var(--line) / 0.9);
+  background:
+    radial-gradient(600px 260px at 88% -40%, rgb(var(--accent2) / 0.4), transparent 65%),
+    radial-gradient(520px 280px at -5% 140%, rgb(var(--accent) / 0.38), transparent 62%),
+    radial-gradient(1.5px 1.5px at 22% 34%, rgb(255 255 255 / 0.55), transparent 100%),
+    radial-gradient(1.3px 1.3px at 68% 22%, rgb(255 255 255 / 0.45), transparent 100%),
+    radial-gradient(1.4px 1.4px at 84% 68%, rgb(255 255 255 / 0.5), transparent 100%),
+    linear-gradient(135deg, rgb(var(--surface) / 0.97), rgb(var(--surface) / 0.82));
+  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 20px 48px -26px rgb(var(--accent) / 0.6);
+}
+.hero-banner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(var(--accent2) / 0.7), transparent);
 }

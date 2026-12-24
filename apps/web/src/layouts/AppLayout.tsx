@@ -209,10 +209,10 @@ export default function AppLayout() {
   const sidebarInner = (
     <>
       <Link to="/" className="flex items-center gap-2.5 px-4 py-4">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-white shadow-sm">
-          <Activity size={18} />
+        <span className="logo-mark h-9 w-9 rounded-xl">
+          <Activity size={19} />
         </span>
-        <span className="text-[15px] font-semibold tracking-tight">PulseDesk</span>
+        <span className="font-display text-[15px] font-bold tracking-tight">PulseDesk</span>
       </Link>
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-3" aria-label="Primary">
@@ -226,8 +226,10 @@ export default function AppLayout() {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors ${
-                      isActive ? "bg-accent/12 text-accent" : "text-muted hover:bg-bg hover:text-ink"
+                    `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all ${
+                      isActive
+                        ? "bg-accent/15 font-semibold text-accent shadow-[inset_0_0_0_1px_rgb(var(--accent)/0.3)]"
+                        : "text-muted hover:bg-accent/8 hover:text-ink"
                     }`
                   }
                 >
@@ -273,7 +275,7 @@ export default function AppLayout() {
   return (
     <div className="min-h-screen">
       {/* ---------------------------------------------------- desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line bg-surface md:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-line/70 bg-surface/70 backdrop-blur-xl md:flex">
         {sidebarInner}
       </aside>
 
@@ -282,7 +284,7 @@ export default function AppLayout() {
         <div className="fixed inset-0 z-40 bg-black/40 md:hidden" aria-hidden="true" onClick={() => setDrawerOpen(false)} />
       ) : null}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-line bg-surface transition-transform duration-200 md:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-line/70 bg-surface/85 backdrop-blur-xl transition-transform duration-200 md:hidden ${
           drawerOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         aria-hidden={!drawerOpen}
@@ -300,7 +302,7 @@ export default function AppLayout() {
 
       {/* ------------------------------------------------------------ content */}
       <div className="md:pl-60">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line/70 bg-surface/75 px-4 backdrop-blur-xl">
           <button
             type="button"
             className="rounded-md p-2 text-muted transition-colors hover:bg-bg hover:text-ink md:hidden"
@@ -310,7 +312,7 @@ export default function AppLayout() {
             <Menu size={18} />
           </button>
 
-          <h1 className="truncate text-[15px] font-semibold">{title}</h1>
+          <h1 className="truncate font-display text-[15px] font-bold tracking-tight">{title}</h1>
 
           {isDemo ? (
             <span

@@ -8,12 +8,12 @@ import type { AlertStatus, IncidentStatus, TicketPriority, TicketStatus, UserRol
 export type PillTone = "blue" | "indigo" | "amber" | "emerald" | "gray" | "red";
 
 const TONE_HEX: Record<PillTone, string> = {
-  blue: "#3b82f6",
-  indigo: "#6366f1",
-  amber: "#f59e0b",
-  emerald: "#10b981",
-  gray: "#8b96a5",
-  red: "#ef4444",
+  blue: "#60a5fa",
+  indigo: "#a78bfa",
+  amber: "#fbbf24",
+  emerald: "#34d399",
+  gray: "#a79fd4",
+  red: "#f87171",
 };
 
 const STATUS_TONES: Record<string, PillTone> = {

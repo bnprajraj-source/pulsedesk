@@ -162,7 +162,7 @@ export function MetricTrend({ server, range, onRangeChange }: MetricTrendProps) 
               height={190}
               area
               series={[
-                { key: "api", name: "Response ms", color: "#0f766e" },
+                { key: "api", name: "Response ms", color: "#e879f9" },
                 { key: "apiLine", name: `Threshold ${server.response_time_threshold_ms} ms`, color: "#ef4444", dashed: true },
               ]}
             />

@@ -27,7 +27,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "default" }: S
     <Card className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="caps truncate">{label}</p>
-        <p className="mt-2 text-2xl font-semibold leading-none tracking-tight">{value}</p>
+        <p className="mt-2 font-display text-2xl font-bold leading-none tracking-tight">{value}</p>
         {hint ? <p className="mt-2 text-xs text-muted">{hint}</p> : null}
       </div>
       {Icon ? (

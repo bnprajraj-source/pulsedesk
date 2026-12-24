@@ -152,6 +152,7 @@ export default function Dashboard() {
     return (
       <div>
         <PageHeader
+          hero
           title={greeting()}
           subtitle={`Here's what's happening across PulseDesk · ${ROLE_LABELS.ADMIN}`}
           actions={
@@ -201,7 +202,7 @@ export default function Dashboard() {
                 xKey="bucket"
                 height={240}
                 series={[
-                  { key: "created", name: "Created", color: "#3b82f6" },
+                  { key: "created", name: "Created", color: "#a855f7" },
                   { key: "resolved", name: "Resolved", color: "#10b981", dashed: true },
                 ]}
               />
@@ -315,6 +316,7 @@ export default function Dashboard() {
     return (
       <div>
         <PageHeader
+          hero
           title={greeting()}
           subtitle={`Your queue at a glance · ${ROLE_LABELS.ENGINEER}`}
           actions={
@@ -454,7 +456,7 @@ export default function Dashboard() {
 
     return (
       <div>
-        <PageHeader title={greeting()} subtitle={`Your service desk · ${ROLE_LABELS.EMPLOYEE}`} />
+        <PageHeader hero title={greeting()} subtitle={`Your service desk · ${ROLE_LABELS.EMPLOYEE}`} />
 
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-4">
@@ -582,6 +584,7 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader
+        hero
         title={greeting()}
         subtitle={`Read-only observability view · ${ROLE_LABELS.VIEWER}`}
         actions={

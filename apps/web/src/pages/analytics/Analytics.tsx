@@ -47,8 +47,8 @@ interface IncidentStats {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  Open: "#3b82f6",
-  "In Progress": "#6366f1",
+  Open: "#60a5fa",
+  "In Progress": "#a78bfa",
   Pending: "#f59e0b",
   Resolved: "#10b981",
   Closed: "#94a3b8",
@@ -211,7 +211,7 @@ export default function Analytics() {
                   xKey="bucket"
                   height={250}
                   series={[
-                    { key: "created", name: "Created", color: "#3b82f6" },
+                    { key: "created", name: "Created", color: "#a855f7" },
                     { key: "resolved", name: "Resolved", color: "#10b981", dashed: true },
                   ]}
                 />
@@ -233,7 +233,7 @@ export default function Analytics() {
             <Card>
               <SectionTitle>Priority breakdown</SectionTitle>
               {overview ? (
-                <BarBreakdown data={priorityBars} xKey="name" yKey="count" color="#6366f1" height={200} name="Tickets" />
+                <BarBreakdown data={priorityBars} xKey="name" yKey="count" color="#8b5cf6" height={200} name="Tickets" />
               ) : (
                 <SkeletonChart height={200} />
               )}

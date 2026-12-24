@@ -20,7 +20,7 @@ import { shortDay } from "../../utils/format";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Recharts data arrays are intentionally loose — rows are assembled per chart.
 
-export const CHART_COLORS = ["#0f766e", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6", "#10b981", "#64748b"];
+export const CHART_COLORS = ["#8b5cf6", "#e879f9", "#60a5fa", "#34d399", "#fbbf24", "#f87171", "#94a3b8"];
 
 export interface ChartSeries {
   key: string;

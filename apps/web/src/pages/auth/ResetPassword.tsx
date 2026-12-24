@@ -149,10 +149,10 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
     <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-white">
-            <Activity size={17} />
+          <span className="logo-mark h-9 w-9 rounded-xl">
+            <Activity size={18} />
           </span>
-          <span className="text-[15px] font-semibold">PulseDesk</span>
+          <span className="font-display text-[15px] font-bold tracking-tight">PulseDesk</span>
         </div>
         <div className="card p-6">
           <h1 className="mb-4 text-xl font-semibold tracking-tight">{title}</h1>

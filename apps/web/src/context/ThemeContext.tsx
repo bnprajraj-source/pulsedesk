@@ -27,12 +27,10 @@ function readStoredTheme(): Theme {
     const stored = localStorage.getItem(THEME_KEY);
     if (stored === "light" || stored === "dark") return stored;
   } catch {
-    /* storage unavailable — fall through to system preference */
+    /* storage unavailable — fall through to the default below */
   }
-  if (typeof window !== "undefined" && window.matchMedia) {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-  return "light";
+  // PulseDesk ships the cosmic dark theme as the default experience.
+  return "dark";
 }
 
 function readColors(): ThemeColors {
