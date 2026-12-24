@@ -47,8 +47,8 @@ pulsedesk/
 │          notifications · analytics · admin                               │
 │  services: ticket · alert · notification · audit · analytics             │
 │  sockets: authenticated rooms (user:<id>, role:<ROLE>, staff)            │
-│  jobs: local collector (30s) · probes (60s) · escalation (60s) ·         │
-│        retention (60m)                                                   │
+│  jobs: local collector (30s) · probes (60s) · heartbeat (30–60s) ·      │
+│        escalation (60s) · retention (60m)                               │
 └──────────────────────────────────────────────────────────────────────────┘
        ▲
        │ POST /api/agents/metrics  (x-agent-secret)
@@ -140,6 +140,10 @@ Design rules:
  escalation job → status=Escalated → emit alert:updated → notify admins
 ```
 
+* **Agent heartbeat**: the heartbeat job checks the last `source='agent'` sample
+  for every active server. After `AGENT_HEARTBEAT_TIMEOUT_SECONDS` (default 120s),
+  it opens a deduplicated critical `SERVER_DOWN` alert and incident. It does not
+  write synthetic metric rows; a fresh agent metric resolves the alert.
 * **Website availability / API latency**: the probe job GETs each active server's
   `health_check_url` every 60 s, records a `source='probe'` metric with measured
   response time, and raises `WEBSITE_DOWN` (failure) or `API_RESPONSE_TIME` (slow)
@@ -172,6 +176,7 @@ Design rules:
 | `localCollector` | 30 s | `ENABLE_LOCAL_COLLECTOR` | Real host metrics via `systeminformation` |
 | `probeJob` | `PROBE_INTERVAL_SECONDS` | `ENABLE_PROBES` | HTTP availability + response time |
 | `escalationJob` | 60 s | always | Auto-escalate stale High/Critical alerts |
+| `agentHeartbeatJob` | 30–60 s | database configured | Alert when an agent with prior data misses its heartbeat deadline |
 | `retentionJob` | 60 min | always | Prune old metric rows |
 
 All timers are `unref()`'d and the HTTP server shuts down gracefully on

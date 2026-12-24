@@ -138,7 +138,9 @@ export default function Dashboard() {
     const stats = adminState.data?.stats ?? null;
     const overview = adminState.data?.overview ?? null;
     const servers = serversState.data ?? [];
-    const healthy = servers.filter((s) => s.latest_metric?.is_available).length;
+    const healthy = servers.filter(
+      (s) => s.latest_metric?.is_available && (s.latest_metric.source !== "agent" || s.agent_connected),
+    ).length;
     const healthPct = servers.length ? Math.round((healthy / servers.length) * 100) : null;
     const trendRows = (trendState.data?.created ?? []).map((point, i) => ({
       bucket: point.bucket,

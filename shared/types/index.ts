@@ -80,6 +80,9 @@ export interface Server {
   created_at: string;
   updated_at: string;
   latest_metric?: ServerMetric | null;
+  latest_agent_metric?: ServerMetric | null;
+  agent_connected?: boolean;
+  agent_last_seen_at?: string | null;
 }
 
 export interface ServerMetric {

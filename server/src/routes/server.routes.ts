@@ -6,6 +6,8 @@ import { ApiError } from "../middleware/error";
 import { validate, validated } from "../middleware/validate";
 import { requireAdmin } from "../lib/supabase";
 import { logAudit } from "../services/audit.service";
+import { env } from "../config/env";
+import { isAgentConnected } from "../utils/agentHeartbeat";
 
 const router = Router();
 
@@ -24,14 +26,34 @@ router.get("/", requireRole(...MONITORING_ROLES), async (_req, res, next) => {
     const rows = (servers ?? []) as MonitoredServer[];
     const withLatest = await Promise.all(
       rows.map(async (server) => {
-        const { data: latest } = await db
-          .from("server_metrics")
-          .select("*")
-          .eq("server_id", server.id)
-          .order("collected_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        return { ...server, latest_metric: latest ?? null };
+        const [latestResult, agentResult] = await Promise.all([
+          db
+            .from("server_metrics")
+            .select("*")
+            .eq("server_id", server.id)
+            .order("collected_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          db
+            .from("server_metrics")
+            .select("*")
+            .eq("server_id", server.id)
+            .eq("source", "agent")
+            .order("collected_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+        ]);
+        if (latestResult.error) throw new ApiError(500, latestResult.error.message);
+        if (agentResult.error) throw new ApiError(500, agentResult.error.message);
+        const agentMetric = agentResult.data;
+        const agentLastSeenAt = agentMetric?.collected_at ?? null;
+        return {
+          ...server,
+          latest_metric: latestResult.data ?? null,
+          latest_agent_metric: agentMetric ?? null,
+          agent_connected: isAgentConnected(agentLastSeenAt, Date.now(), env.agentHeartbeatTimeoutSeconds),
+          agent_last_seen_at: agentLastSeenAt,
+        };
       }),
     );
     res.json(withLatest);

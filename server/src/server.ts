@@ -6,6 +6,7 @@ import { startLocalCollector } from "./jobs/localCollector";
 import { startProbes, runProbes } from "./jobs/probeJob";
 import { startEscalationJob, runEscalation } from "./jobs/escalationJob";
 import { startRetentionJob } from "./jobs/retentionJob";
+import { startAgentHeartbeatJob, runAgentHeartbeatCheck } from "./jobs/agentHeartbeatJob";
 
 const server = http.createServer(app);
 
@@ -23,10 +24,12 @@ server.listen(env.port, () => {
   startProbes();
   startEscalationJob();
   startRetentionJob();
+  startAgentHeartbeatJob();
 
   // Kick an immediate probe + escalation sweep so fresh installs show data fast.
   if (env.enableProbes) void runProbes();
   void runEscalation();
+  void runAgentHeartbeatCheck();
 });
 
 function shutdown(signal: string): void {

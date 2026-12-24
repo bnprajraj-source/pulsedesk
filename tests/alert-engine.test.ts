@@ -10,6 +10,7 @@ vi.hoisted(() => {
 import type { Server } from "../shared/types";
 import { detectBreaches, type MetricSnapshot } from "../server/src/services/alert.service";
 import { DEFAULT_RANGE_DAYS, defaultRange, parseRange } from "../server/src/services/analytics.service";
+import { DEFAULT_AGENT_HEARTBEAT_TIMEOUT_SECONDS, isAgentConnected } from "../server/src/utils/agentHeartbeat";
 
 /** Thresholds under test: cpu 85 / memory 90 / disk 90 / response 1500ms. */
 const server = {
@@ -145,5 +146,25 @@ describe("analytics — parseRange / defaultRange", () => {
     const range = defaultRange();
     expect(range.to.getTime() - range.from.getTime()).toBe(DEFAULT_RANGE_DAYS * 86_400_000);
     expect(DEFAULT_RANGE_DAYS).toBe(30);
+  });
+});
+
+describe("agent heartbeat freshness", () => {
+  const now = Date.parse("2026-12-24T12:00:00.000Z");
+
+  it("reports connected through the configured timeout boundary", () => {
+    const lastSeen = new Date(now - DEFAULT_AGENT_HEARTBEAT_TIMEOUT_SECONDS * 1000).toISOString();
+    expect(isAgentConnected(lastSeen, now)).toBe(true);
+  });
+
+  it("reports stale, missing, and invalid heartbeats as disconnected", () => {
+    const stale = new Date(now - (DEFAULT_AGENT_HEARTBEAT_TIMEOUT_SECONDS + 1) * 1000).toISOString();
+    expect(isAgentConnected(stale, now)).toBe(false);
+    expect(isAgentConnected(null, now)).toBe(false);
+    expect(isAgentConnected("not-a-date", now)).toBe(false);
+  });
+
+  it("does not accept future timestamps as a valid heartbeat", () => {
+    expect(isAgentConnected(new Date(now + 1000).toISOString(), now)).toBe(false);
   });
 });

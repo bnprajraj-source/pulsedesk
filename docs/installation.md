@@ -40,6 +40,7 @@ Fill in the values (all keys are documented inline in `.env.example`):
 | `SUPABASE_ANON_KEY` | server | verifies user JWTs |
 | `SUPABASE_SERVICE_ROLE_KEY` | server | **server only** — never in web/mobile |
 | `MONITORING_AGENT_SECRET` | server, agents | long random string for `/api/agents/metrics` |
+| `AGENT_HEARTBEAT_TIMEOUT_SECONDS` | server | agent offline threshold (default 120 seconds) |
 | `WEB_ORIGIN` | server CORS | comma-separated allowed origins |
 | `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` / `VITE_API_URL` | web build | anon key only |
 | `EXPO_PUBLIC_*` | mobile bundle | anon key only |
@@ -100,6 +101,9 @@ Verify: `GET http://localhost:4000/health` returns
   thresholds.
 * **HTTP probes** (60 s): servers with `health_check_url` (seed: `web-01`,
   `mail-01`) are pinged; availability and response time land as `source='probe'`.
+* **Agent heartbeat checks** (30–60 s): a previously seen agent with no sample
+  for the configured timeout opens a deduplicated server-down alert; a new
+  agent sample resolves it.
 * **Escalation job**: High/Critical alerts open >10 min become `Escalated`.
 * **Retention job**: metrics older than 7 days are pruned.
 

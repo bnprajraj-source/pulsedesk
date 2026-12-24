@@ -72,7 +72,7 @@ Declared size must match the decoded buffer (±16 bytes).
 
 | Method | Path | Roles | Description |
 |--------|------|-------|-------------|
-| GET | `/api/servers` | ADMIN, ENGINEER, VIEWER | Servers + `latest_metric` |
+| GET | `/api/servers` | ADMIN, ENGINEER, VIEWER | Servers + `latest_metric`, `latest_agent_metric`, `agent_connected`, and `agent_last_seen_at` |
 | POST | `/api/servers` | ADMIN | Register server (name regex `[a-zA-Z0-9._-]`) |
 | PATCH | `/api/servers/:id` | ADMIN | Thresholds, `health_check_url`, `is_active` |
 | DELETE | `/api/servers/:id` | ADMIN | Remove server + metrics → 204 |
@@ -105,6 +105,11 @@ Content-Type: application/json
 * Every payload runs through threshold evaluation: deduplicated alerts,
   critical auto-incidents, recovery resolution and Socket.IO fan-out.
 * Wrong/missing secret → `401`; invalid payload → `400`; database unconfigured → `503`.
+* A previously connected agent is marked disconnected after
+  `AGENT_HEARTBEAT_TIMEOUT_SECONDS` (default 120). A `SERVER_DOWN` alert is
+  opened once per outage and resolved when the agent reports a fresh metric.
+  Servers that have never reported an agent metric are shown as **Not Connected**
+  but do not generate a downtime alert until the first heartbeat is received.
 
 ## Incidents
 

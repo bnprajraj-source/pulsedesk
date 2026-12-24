@@ -128,8 +128,65 @@ async function ensureIncident(server: Server, breach: Breach): Promise<string | 
   return incident.id as string;
 }
 
+async function openAlertIfNeeded(server: Server, breach: Breach): Promise<Alert | null> {
+  const db = requireAdmin();
+  const { data: active } = await db
+    .from("alerts")
+    .select("id")
+    .eq("server_id", server.id)
+    .eq("alert_type", breach.type)
+    .in("status", [...ACTIVE_STATUSES])
+    .limit(1)
+    .maybeSingle();
+
+  if (active) return null;
+
+  const incidentId = breach.severity === "Critical" ? await ensureIncident(server, breach) : null;
+  const { data: alert, error } = await db
+    .from("alerts")
+    .insert({
+      server_id: server.id,
+      incident_id: incidentId,
+      alert_type: breach.type,
+      severity: breach.severity,
+      message: breach.message,
+      status: "Open",
+    })
+    .select("*")
+    .single();
+
+  if (error || !alert) {
+    console.error("[alerts] insert failed:", error?.message);
+    return null;
+  }
+
+  emitToStaff("alert:new", alert);
+  await notifyRoles(
+    ["ADMIN", "ENGINEER"],
+    { title: `${breach.severity} alert: ${breach.type.replace(/_/g, " ")}`, body: breach.message, link: "/monitoring" },
+  );
+  await logAudit({
+    actorId: null,
+    action: "alert.open",
+    entityType: "alert",
+    entityId: alert.id,
+    metadata: { server: server.name, type: breach.type, severity: breach.severity },
+  });
+  return alert as Alert;
+}
+
 function emitToRolesSafe(payload: unknown): void {
   emitToStaff("incident:created", payload);
+}
+
+/** Raise a single critical alert when a previously-seen agent stops checking in. */
+export async function evaluateAgentHeartbeat(server: Server, lastSeenAt: string): Promise<Alert | null> {
+  const ageSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(lastSeenAt)) / 1000));
+  return openAlertIfNeeded(server, {
+    type: "SERVER_DOWN",
+    severity: "Critical",
+    message: `Monitoring agent heartbeat expired for ${server.name}; last seen ${ageSeconds}s ago`,
+  });
 }
 
 /**
@@ -146,53 +203,8 @@ export async function evaluateServerMetrics(
   const raised: Alert[] = [];
 
   for (const breach of breaches) {
-    const { data: active } = await db
-      .from("alerts")
-      .select("id")
-      .eq("server_id", server.id)
-      .eq("alert_type", breach.type)
-      .in("status", [...ACTIVE_STATUSES])
-      .limit(1)
-      .maybeSingle();
-
-    if (active) continue; // ongoing failure — one alert per failure episode
-
-    let incidentId: string | null = null;
-    if (breach.severity === "Critical") {
-      incidentId = await ensureIncident(server, breach);
-    }
-
-    const { data: alert, error } = await db
-      .from("alerts")
-      .insert({
-        server_id: server.id,
-        incident_id: incidentId,
-        alert_type: breach.type,
-        severity: breach.severity,
-        message: breach.message,
-        status: "Open",
-      })
-      .select("*")
-      .single();
-
-    if (error || !alert) {
-      console.error("[alerts] insert failed:", error?.message);
-      continue;
-    }
-
-    raised.push(alert as Alert);
-    emitToStaff("alert:new", alert);
-    await notifyRoles(
-      ["ADMIN", "ENGINEER"],
-      { title: `${breach.severity} alert: ${breach.type.replace(/_/g, " ")}`, body: breach.message, link: "/monitoring" },
-    );
-    await logAudit({
-      actorId: null,
-      action: "alert.open",
-      entityType: "alert",
-      entityId: alert.id,
-      metadata: { server: server.name, type: breach.type, severity: breach.severity },
-    });
+    const alert = await openAlertIfNeeded(server, breach);
+    if (alert) raised.push(alert);
   }
 
   // Recovery: close active alerts whose triggering condition has cleared.

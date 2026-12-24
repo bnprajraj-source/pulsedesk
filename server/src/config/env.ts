@@ -1,5 +1,6 @@
 import dotenv = require("dotenv");
 import path = require("node:path");
+import { DEFAULT_AGENT_HEARTBEAT_TIMEOUT_SECONDS } from "../utils/agentHeartbeat";
 
 // Load the repo-root .env first, then allow a server-local .env to override.
 dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
@@ -29,6 +30,10 @@ export const env = {
   enableLocalCollector: bool(process.env.ENABLE_LOCAL_COLLECTOR, true),
   enableProbes: bool(process.env.ENABLE_PROBES, true),
   probeIntervalSeconds: Math.max(10, num(process.env.PROBE_INTERVAL_SECONDS, 60)),
+  agentHeartbeatTimeoutSeconds: Math.max(
+    30,
+    num(process.env.AGENT_HEARTBEAT_TIMEOUT_SECONDS, DEFAULT_AGENT_HEARTBEAT_TIMEOUT_SECONDS),
+  ),
   agentServerName: process.env.AGENT_SERVER_NAME ?? "pulse-local",
   alertEscalationMinutes: Math.max(1, num(process.env.ALERT_ESCALATION_MINUTES, 10)),
   metricRetentionHours: Math.max(1, num(process.env.METRIC_RETENTION_HOURS, 168)),

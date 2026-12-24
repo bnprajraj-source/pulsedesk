@@ -213,22 +213,14 @@ git push -u origin main
 A ready-to-use CI workflow snippet (typecheck + tests) is in
 [`docs/deployment.md`](docs/deployment.md) §7.
 
-## Development phases → implementation map
+## Implementation status
 
-| Phase | Status | Where |
-|-------|--------|-------|
-| 1. Architecture & folder structure | ✅ | monorepo layout + `docs/architecture.md` |
-| 2. Supabase & schema | ✅ | `supabase/migrations`, `seed.sql`, `docs/database-schema.md` |
-| 3. Auth & roles | ✅ | Supabase Auth + `middleware/auth.ts` + RLS + web/mobile contexts |
-| 4. Backend REST API | ✅ | `server/src/routes` + `services` |
-| 5. React web frontend | ✅ | `apps/web` |
-| 6. Ticket management | ✅ | tickets routes + web/mobile ticket flows |
-| 7. Monitoring & alerts | ✅ | collector, probes, agent ingestion, alert engine |
-| 8. Real-time communication | ✅ | Socket.IO rooms + Supabase Realtime notifications |
-| 9. Incidents & analytics | ✅ | incidents routes + `/api/analytics/*` + dashboards |
-| 10. React Native app | ✅ | `apps/mobile` |
-| 11. Testing & security validation | ✅ | `tests/`, `server/src/*.test.ts`, `docs/security.md` |
-| 12. Documentation & deployment | ✅ | `docs/*`, this README, `docs/deployment.md` |
+PulseDesk currently provides the service-desk, monitoring, alerting, analytics,
+and mobile foundations described above. This is not yet the complete enterprise
+platform: organization isolation, individually authenticated installable Linux
+agents, richer incident workflows, AI, asset/service catalog, and public status
+pages remain planned work. See the [audited upgrade roadmap](docs/upgrade-roadmap.md)
+for current gaps, priorities, and phased acceptance criteria.
 
 ## License
 
