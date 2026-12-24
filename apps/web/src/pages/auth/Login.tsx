@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Activity, ArrowRight, Eye, EyeOff, KeyRound, MonitorSmartphone, Server, ShieldCheck, Ticket } from "lucide-react";
@@ -80,6 +80,9 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [activeFeature, setActiveFeature] = useState<(typeof FEATURES)[number] | null>(null);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const authCardRef = useRef<HTMLDivElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   // Already signed in (or demo active) → role landing page.
   if (!loading && (session || isDemo)) return <Navigate to={role ? ROLE_HOME_PATH[role] ?? "/" : "/"} replace />;
@@ -120,6 +123,16 @@ export default function Login() {
 
   const supabaseConfigured = supabase !== null;
 
+  const openAuthMode = (nextMode: Mode) => {
+    setMode(nextMode);
+    setError(null);
+    setSuccess(null);
+    window.requestAnimationFrame(() => {
+      authCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      emailInputRef.current?.focus({ preventScroll: true });
+    });
+  };
+
   return (
     <div className="hero-scene relative min-h-screen overflow-hidden">
       <header className="absolute inset-x-0 top-0 z-20 mx-auto flex h-20 w-full max-w-6xl items-center px-6">
@@ -130,21 +143,26 @@ export default function Login() {
           <span className="font-display text-lg font-bold tracking-tight">PulseDesk</span>
         </div>
         <div className="ml-auto hidden items-center gap-2 sm:flex">
-          <span className="mr-2 inline-flex items-center gap-2 text-[12px] font-medium text-violet-100/80">
+          <button
+            type="button"
+            className="mr-2 inline-flex items-center gap-2 rounded-full px-2 py-1 text-[12px] font-medium text-violet-100/80 transition-colors hover:bg-white/10 hover:text-white"
+            onClick={() => setStatusOpen(true)}
+            aria-label="View platform status"
+          >
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             All systems operational
-          </span>
+          </button>
           <button
             type="button"
             className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/15"
-            onClick={() => setMode("signin")}
+            onClick={() => openAuthMode("signin")}
           >
             Sign in
           </button>
           <button
             type="button"
             className="btn px-4 py-2"
-            onClick={() => setMode("signup")}
+            onClick={() => openAuthMode("signup")}
           >
             Create account
           </button>
@@ -257,7 +275,7 @@ export default function Login() {
             <span className="font-display text-[15px] font-bold">PulseDesk</span>
           </div>
 
-          <div className="glass rounded-3xl p-6 sm:p-8">
+          <div ref={authCardRef} className="glass rounded-3xl p-6 sm:p-8">
             <h1 className="font-display text-xl font-bold tracking-tight text-ink">
               {mode === "signin" ? "Sign in to PulseDesk" : mode === "signup" ? "Create your account" : "Reset your password"}
             </h1>
@@ -281,11 +299,7 @@ export default function Login() {
                   type="button"
                   role="tab"
                   aria-selected={mode === tab.id}
-                  onClick={() => {
-                    setMode(tab.id);
-                    setError(null);
-                    setSuccess(null);
-                  }}
+                  onClick={() => openAuthMode(tab.id)}
                   className={`flex-1 rounded-full px-2 py-1.5 text-[13px] font-semibold transition-all ${
                     mode === tab.id
                       ? "bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-glow"
@@ -324,6 +338,7 @@ export default function Login() {
                 </label>
                 <input
                   id="login-email"
+                  ref={emailInputRef}
                   type="email"
                   className="input"
                   required
@@ -440,6 +455,36 @@ export default function Login() {
             <p className="text-[13px] leading-relaxed text-muted">{activeFeature.description}</p>
           </div>
         ) : null}
+      </Modal>
+      <Modal
+        open={statusOpen}
+        onClose={() => setStatusOpen(false)}
+        title="Platform status"
+        width="max-w-md"
+        footer={
+          <button type="button" className="btn" onClick={() => setStatusOpen(false)}>
+            Close
+          </button>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3">
+            <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />
+            <div>
+              <p className="text-[13px] font-semibold text-ink">PulseDesk sign-in page is available</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-muted">You can sign in or create an account from this page.</p>
+            </div>
+          </div>
+          <div className="flex items-start gap-3 rounded-xl border border-line bg-bg/50 p-3">
+            <Server size={16} className="mt-0.5 shrink-0 text-accent" />
+            <div>
+              <p className="text-[13px] font-semibold text-ink">Live infrastructure health</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                Server availability and metrics are shown in Monitoring after sign-in. Demo mode uses simulated sample data.
+              </p>
+            </div>
+          </div>
+        </div>
       </Modal>
     </div>
   );
