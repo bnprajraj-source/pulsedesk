@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  commentCreateSchema,
   incidentCreateSchema,
   incidentQuerySchema,
   incidentUpdateSchema,
@@ -18,8 +19,6 @@ const router = Router();
 
 const INCIDENT_SELECT =
   "*, server:servers(id,name), assignee:profiles(id,full_name), related_ticket:tickets(id,number,title)";
-const INCIDENT_DETAIL_SELECT =
-  `${INCIDENT_SELECT}, alerts(id,server_id,alert_type,severity,message,status,opened_at,resolved_at,server:servers(id,name))`;
 
 router.use(requireRole("ADMIN", "ENGINEER", "VIEWER"));
 
@@ -44,14 +43,124 @@ router.get("/", validate(incidentQuerySchema, "query"), async (req, res, next) =
 router.get("/:id", async (req, res, next) => {
   try {
     const db = requireAdmin();
-    const { data, error } = await db
+    const { data: incident, error } = await db
       .from("incidents")
-      .select(INCIDENT_DETAIL_SELECT)
+      .select(INCIDENT_SELECT)
       .eq("id", req.params.id)
       .maybeSingle();
     if (error) throw new ApiError(400, error.message);
-    if (!data) throw new ApiError(404, "Incident not found");
-    res.json(data);
+    if (!incident) throw new ApiError(404, "Incident not found");
+
+    const { data: alerts, error: alertsError } = await db
+      .from("alerts")
+      .select("id,server_id,alert_type,severity,message,status,opened_at,resolved_at,server:servers(id,name)")
+      .eq("incident_id", incident.id)
+      .order("opened_at", { ascending: false })
+      .limit(100);
+    if (alertsError) throw new ApiError(500, alertsError.message);
+    res.json({ ...incident, alerts: alerts ?? [] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** GET /api/incidents/:id/comments — newest 100 collaboration notes. */
+router.get("/:id/comments", async (req, res, next) => {
+  try {
+    const db = requireAdmin();
+    const { data: incident, error: incidentError } = await db
+      .from("incidents")
+      .select("id")
+      .eq("id", req.params.id)
+      .maybeSingle();
+    if (incidentError) throw new ApiError(500, incidentError.message);
+    if (!incident) throw new ApiError(404, "Incident not found");
+
+    const { data, error } = await db
+      .from("incident_comments")
+      .select("*, author:profiles(id,full_name,avatar_url)")
+      .eq("incident_id", req.params.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new ApiError(500, error.message);
+    res.json(data ?? []);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** POST /api/incidents/:id/comments — add a staff collaboration note. */
+router.post(
+  "/:id/comments",
+  writeLimiter,
+  requireRole("ADMIN", "ENGINEER"),
+  validate(commentCreateSchema),
+  async (req, res, next) => {
+    try {
+      const authed = req as unknown as AuthedRequest;
+      const input = validated<{ body: string }>(req);
+      const db = requireAdmin();
+      const { data: incident, error: incidentError } = await db
+        .from("incidents")
+        .select(INCIDENT_SELECT)
+        .eq("id", req.params.id)
+        .maybeSingle();
+      if (incidentError) throw new ApiError(500, incidentError.message);
+      if (!incident) throw new ApiError(404, "Incident not found");
+
+      const { data, error } = await db
+        .from("incident_comments")
+        .insert({ incident_id: incident.id, author_id: authed.user.id, body: input.body })
+        .select("*, author:profiles(id,full_name,avatar_url)")
+        .single();
+      if (error) throw new ApiError(500, error.message);
+
+      const incidentRecord = incident as Incident;
+      emitToRoles(["ADMIN", "ENGINEER", "VIEWER"], "incident:updated", incidentRecord);
+      if (incidentRecord.assignee_id && incidentRecord.assignee_id !== authed.user.id) {
+        await notify([{
+          recipientId: incidentRecord.assignee_id,
+          title: `New note on incident: ${incidentRecord.title}`,
+          body: input.body.slice(0, 140),
+          link: `/incidents/${incidentRecord.id}`,
+        }]);
+      }
+      await logAudit({
+        actorId: authed.user.id,
+        action: "incident.comment",
+        entityType: "incident",
+        entityId: incidentRecord.id,
+        metadata: { comment_id: data.id },
+        ip: authed.ip,
+      });
+      res.status(201).json(data);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/** GET /api/incidents/:id/history — changes and collaboration activity. */
+router.get("/:id/history", async (req, res, next) => {
+  try {
+    const db = requireAdmin();
+    const { data: incident, error: incidentError } = await db
+      .from("incidents")
+      .select("id")
+      .eq("id", req.params.id)
+      .maybeSingle();
+    if (incidentError) throw new ApiError(500, incidentError.message);
+    if (!incident) throw new ApiError(404, "Incident not found");
+
+    const { data, error } = await db
+      .from("audit_logs")
+      .select("*, actor:profiles(id,full_name,email)")
+      .eq("entity_type", "incident")
+      .eq("entity_id", req.params.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new ApiError(500, error.message);
+    res.json(data ?? []);
   } catch (err) {
     next(err);
   }

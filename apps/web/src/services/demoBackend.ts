@@ -9,6 +9,7 @@ import type {
   AuditLog,
   EngineerPerformanceRow,
   Incident,
+  IncidentComment,
   MetricSource,
   Notification,
   Paginated,
@@ -305,6 +306,11 @@ const incidents: Incident[] = [
     server_id: "srv-2", assignee_id: "eng-rohan", related_ticket_id: null,
     started_at: iso(8 * DAY), resolved_at: iso(8 * DAY - 55 * 60_000), created_at: iso(8 * DAY), updated_at: iso(8 * DAY - 50 * 60_000),
   },
+];
+
+const incidentComments: IncidentComment[] = [
+  { id: "ic-1", incident_id: "inc-1", author_id: "demo-admin", body: "Incident command assigned. Reviewing the 05:00 release and current health checks.", created_at: iso(3 * HOUR) },
+  { id: "ic-2", incident_id: "inc-1", author_id: "demo-engineer", body: "Database responses are elevated; comparing application and database metrics before attributing cause.", created_at: iso(2 * HOUR) },
 ];
 
 // --- alerts -----------------------------------------------------------------
@@ -941,6 +947,59 @@ async function route(method: string, url: string, body: unknown): Promise<unknow
     incidents.unshift(incident);
     logAudit("incident.create", "incident", incident.id, { priority: incident.priority });
     return incidentWithJoins(incident);
+  }
+  if (segments[1] === "incidents" && segments.length === 4 && segments[3] === "comments") {
+    requireStaffRole(me);
+    const incident = incidents.find((item) => item.id === segments[2]);
+    if (!incident) throw new DemoApiError(404, "Incident not found");
+    if (method === "GET") {
+      return incidentComments
+        .filter((comment) => comment.incident_id === incident.id)
+        .sort((left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime())
+        .slice(-100)
+        .map((comment) => ({
+          ...comment,
+          author: profileById(comment.author_id)
+            ? {
+                id: comment.author_id,
+                full_name: profileById(comment.author_id)!.full_name,
+                avatar_url: profileById(comment.author_id)!.avatar_url,
+              }
+            : null,
+        }));
+    }
+    if (method === "POST") {
+      if (!["ADMIN", "ENGINEER"].includes(me.role)) throw new DemoApiError(403, "Only staff can comment on incidents");
+      const body = String(b.body ?? "").trim();
+      if (!body || body.length > 5000) throw new DemoApiError(400, "Comment must be between 1 and 5000 characters");
+      const comment: IncidentComment = {
+        id: `ic-${Date.now()}`,
+        incident_id: incident.id,
+        author_id: me.id,
+        body,
+        created_at: new Date().toISOString(),
+      };
+      incidentComments.push(comment);
+      logAudit("incident.comment", "incident", incident.id, { comment_id: comment.id });
+      return {
+        ...comment,
+        author: profileById(comment.author_id)
+          ? {
+              id: comment.author_id,
+              full_name: profileById(comment.author_id)!.full_name,
+              avatar_url: profileById(comment.author_id)!.avatar_url,
+            }
+          : null,
+      };
+    }
+  }
+  if (segments[1] === "incidents" && segments.length === 4 && segments[3] === "history" && method === "GET") {
+    requireStaffRole(me);
+    const incident = incidents.find((item) => item.id === segments[2]);
+    if (!incident) throw new DemoApiError(404, "Incident not found");
+    return auditLogs
+      .filter((entry) => entry.entity_type === "incident" && entry.entity_id === incident.id)
+      .slice(0, 100);
   }
   if (segments[1] === "incidents" && segments.length === 3) {
     const incident = incidents.find((i) => i.id === segments[2]);

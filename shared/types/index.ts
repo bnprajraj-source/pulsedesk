@@ -156,6 +156,15 @@ export interface Incident {
   >;
 }
 
+export interface IncidentComment {
+  id: string;
+  incident_id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+  author?: Pick<Profile, "id" | "full_name" | "avatar_url"> | null;
+}
+
 export interface Alert {
   id: string;
   server_id: string | null;

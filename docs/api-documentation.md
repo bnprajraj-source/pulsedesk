@@ -149,9 +149,15 @@ Content-Type: application/json
 | Method | Path | Roles | Description |
 |--------|------|-------|-------------|
 | GET | `/api/incidents` | ADMIN, ENGINEER, VIEWER | List with `?status=&priority=&server_id=` |
-| GET | `/api/incidents/:id` | same | Detail (`server`, `assignee`, `related_ticket`, linked original alerts) |
+| GET | `/api/incidents/:id` | same | Detail (`server`, `assignee`, `related_ticket`, latest 100 linked original alerts) |
+| GET | `/api/incidents/:id/comments` | ADMIN, ENGINEER, VIEWER | Newest 100 staff notes with authors |
+| POST | `/api/incidents/:id/comments` | ADMIN, ENGINEER | Add an internal collaboration note (notifies the assigned lead) |
+| GET | `/api/incidents/:id/history` | ADMIN, ENGINEER, VIEWER | Latest 100 incident audit events with actors |
 | POST | `/api/incidents` | ADMIN, ENGINEER | Manual creation (notifies staff) |
 | PATCH | `/api/incidents/:id` | ADMIN, ENGINEER | Status, assignment, `root_cause`, `resolution_notes`, `related_ticket_id`; resolving stamps `resolved_at` |
+
+Incident comments are append-only and staff-visible; only ADMIN/ENGINEER can
+post. Comment and incident changes are represented in the audit history.
 
 ## Alerts
 

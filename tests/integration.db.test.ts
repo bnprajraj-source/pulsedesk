@@ -213,4 +213,53 @@ describe.skipIf(!dbEnabled)("database integration (set RUN_DB_TESTS=1 with local
       }
     }
   });
+
+  it("allows engineers to add incident notes and denies viewers", async () => {
+    const { data: incident, error: incidentError } = await admin
+      .from("incidents")
+      .insert({
+        title: `Incident comment test ${Date.now()}`,
+        description: "Integration test record",
+        priority: "High",
+        assignee_id: null,
+      })
+      .select("id")
+      .single();
+    if (incidentError || !incident) throw new Error(incidentError?.message ?? "No test incident returned");
+
+    try {
+      const { error: roleError } = await admin.from("profiles").update({ role: "ENGINEER" }).eq("id", userId);
+      if (roleError) throw new Error(roleError.message);
+
+      const created = await request(app)
+        .post(`/api/incidents/${incident.id}/comments`)
+        .set(auth())
+        .send({ body: "Checked the recent health-check failures." });
+      expect(created.status).toBe(201);
+      expect(created.body.incident_id).toBe(incident.id);
+      expect(created.body.author_id).toBe(userId);
+
+      const comments = await request(app).get(`/api/incidents/${incident.id}/comments`).set(auth());
+      expect(comments.status).toBe(200);
+      expect(comments.body).toHaveLength(1);
+      expect(comments.body[0].body).toBe("Checked the recent health-check failures.");
+
+      const history = await request(app).get(`/api/incidents/${incident.id}/history`).set(auth());
+      expect(history.status).toBe(200);
+      expect(history.body.some((entry: { action: string }) => entry.action === "incident.comment")).toBe(true);
+
+      const { error: viewerRoleError } = await admin.from("profiles").update({ role: "VIEWER" }).eq("id", userId);
+      if (viewerRoleError) throw new Error(viewerRoleError.message);
+      const denied = await request(app)
+        .post(`/api/incidents/${incident.id}/comments`)
+        .set(auth())
+        .send({ body: "This should be rejected." });
+      expect(denied.status).toBe(403);
+    } finally {
+      const { error: roleError } = await admin.from("profiles").update({ role: "EMPLOYEE" }).eq("id", userId);
+      if (roleError) throw new Error(roleError.message);
+      const { error: deleteError } = await admin.from("incidents").delete().eq("id", incident.id);
+      if (deleteError) throw new Error(deleteError.message);
+    }
+  });
 });

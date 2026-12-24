@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { Incident, TicketPriority } from "@pulsedesk/shared/types";
+import type { AuditLog, Incident, IncidentComment, TicketPriority } from "@pulsedesk/shared/types";
 import { INCIDENT_STATUSES, TICKET_PRIORITIES } from "@pulsedesk/shared/constants";
 import { api, errorMessage } from "../../services/api";
 import { useApi } from "../../hooks/useApi";
@@ -28,15 +28,26 @@ export default function IncidentDetail() {
   const canEdit = role === "ADMIN" || role === "ENGINEER";
 
   const incidentState = useApi<Incident>(() => api.get<Incident>(`/api/incidents/${id}`), [id]);
+  const commentsState = useApi<IncidentComment[]>(
+    () => api.get<IncidentComment[]>(`/api/incidents/${id}/comments`),
+    [id],
+  );
+  const historyState = useApi<AuditLog[]>(() => api.get<AuditLog[]>(`/api/incidents/${id}/history`), [id]);
   const engineersState = useApi<EngineerRow[]>(
     () => (canEdit ? api.get<EngineerRow[]>("/api/engineers") : Promise.resolve([])),
     [canEdit],
   );
-  useRefreshBus(() => incidentState.reload());
+  useRefreshBus(() => {
+    incidentState.reload();
+    commentsState.reload();
+    historyState.reload();
+  });
 
   const incident = incidentState.data;
   const [rootCause, setRootCause] = useState("");
   const [notes, setNotes] = useState("");
+  const [commentDraft, setCommentDraft] = useState("");
+  const [posting, setPosting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -74,6 +85,23 @@ export default function IncidentDetail() {
     }
   };
 
+  const postComment = async () => {
+    const body = commentDraft.trim();
+    if (!body || posting) return;
+    setPosting(true);
+    try {
+      await api.post<IncidentComment>(`/api/incidents/${id}/comments`, { body });
+      setCommentDraft("");
+      commentsState.reload();
+      historyState.reload();
+      toast.success("Incident note added");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setPosting(false);
+    }
+  };
+
   if (incidentState.loading) {
     return (
       <div className="space-y-4">
@@ -96,6 +124,9 @@ export default function IncidentDetail() {
   const resolved = incident.resolved_at !== null;
   const linkedAlerts = [...(incident.alerts ?? [])].sort(
     (left, right) => Date.parse(left.opened_at) - Date.parse(right.opened_at),
+  );
+  const incidentComments = [...(commentsState.data ?? [])].sort(
+    (left, right) => Date.parse(left.created_at) - Date.parse(right.created_at),
   );
 
   return (
@@ -162,7 +193,7 @@ export default function IncidentDetail() {
           <section className="card p-4" aria-label="Related monitoring alerts">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="caps">Related alerts</h2>
-              <span className="text-[11px] text-muted">{linkedAlerts.length} original records</span>
+              <span className="text-[11px] text-muted">{linkedAlerts.length} records · latest 100 shown</span>
             </div>
             {linkedAlerts.length === 0 ? (
               <p className="text-[12px] text-muted">No monitoring alerts are linked to this incident.</p>
@@ -182,6 +213,68 @@ export default function IncidentDetail() {
                   </li>
                 ))}
               </ol>
+            )}
+          </section>
+
+          <section className="card p-4" aria-label="Incident collaboration notes">
+            <h2 className="caps mb-3">Collaboration notes</h2>
+            {commentsState.loading ? (
+              <Skeleton className="h-20 w-full" />
+            ) : commentsState.error ? (
+              <ErrorState
+                error={commentsState.error}
+                onRetry={commentsState.reload}
+                title="Couldn't load incident notes"
+              />
+            ) : incidentComments.length === 0 ? (
+              <p className="text-[12px] text-muted">No notes yet. Add investigation updates for the response team.</p>
+            ) : (
+              <ul className="space-y-4">
+                {incidentComments.map((comment) => (
+                  <li key={comment.id} className="flex gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="text-[13px] font-medium">{comment.author?.full_name ?? "Unknown user"}</span>
+                        <span className="text-[11px] text-muted">{timeAgo(comment.created_at)}</span>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink/90">
+                        {comment.body}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {canEdit ? (
+              <form
+                className="mt-4 border-t border-line pt-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void postComment();
+                }}
+              >
+                <label className="label" htmlFor="incident-comment">
+                  Add an internal note
+                </label>
+                <textarea
+                  id="incident-comment"
+                  className="input min-h-[84px] resize-y"
+                  value={commentDraft}
+                  onChange={(event) => setCommentDraft(event.target.value)}
+                  maxLength={5000}
+                  disabled={posting}
+                  placeholder="Share investigation findings or response updates…"
+                />
+                <div className="mt-2 flex justify-end">
+                  <button type="submit" className="btn px-3 py-1.5 text-[13px]" disabled={posting || !commentDraft.trim()}>
+                    {posting ? "Posting…" : "Add note"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p className="mt-4 border-t border-line pt-3 text-[11px] text-muted">
+                View-only access — only administrators and engineers can add notes.
+              </p>
             )}
           </section>
 
@@ -326,6 +419,40 @@ export default function IncidentDetail() {
             <p className="mt-4 flex items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-[12px] text-muted">
               <LifeBuoy size={14} /> Last updated {timeAgo(incident.updated_at)}
             </p>
+          </section>
+
+          <section className="card p-4" aria-label="Incident activity history">
+            <h2 className="caps mb-3">Activity history</h2>
+            {historyState.loading ? (
+              <Skeleton className="h-24 w-full" />
+            ) : historyState.error ? (
+              <ErrorState
+                error={historyState.error}
+                onRetry={historyState.reload}
+                title="Couldn't load activity history"
+              />
+            ) : (historyState.data ?? []).length === 0 ? (
+              <p className="text-[12px] text-muted">No recorded changes yet.</p>
+            ) : (
+              <ol className="space-y-3">
+                {(historyState.data ?? []).map((entry) => {
+                  const changed = Array.isArray(entry.metadata.changed)
+                    ? entry.metadata.changed.map(String).join(", ")
+                    : null;
+                  return (
+                    <li key={entry.id} className="border-l-2 border-line pl-3">
+                      <p className="text-[12px] font-medium">
+                        {entry.action.replace(/\./g, " ").replace(/_/g, " ")}
+                      </p>
+                      {changed ? <p className="text-[11px] text-muted">Updated: {changed}</p> : null}
+                      <p className="text-[11px] text-muted">
+                        {entry.actor?.full_name ?? "System"} · {timeAgo(entry.created_at)}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
           </section>
         </div>
       </div>
