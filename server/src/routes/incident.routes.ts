@@ -18,6 +18,8 @@ const router = Router();
 
 const INCIDENT_SELECT =
   "*, server:servers(id,name), assignee:profiles(id,full_name), related_ticket:tickets(id,number,title)";
+const INCIDENT_DETAIL_SELECT =
+  `${INCIDENT_SELECT}, alerts(id,server_id,alert_type,severity,message,status,opened_at,resolved_at,server:servers(id,name))`;
 
 router.use(requireRole("ADMIN", "ENGINEER", "VIEWER"));
 
@@ -44,7 +46,7 @@ router.get("/:id", async (req, res, next) => {
     const db = requireAdmin();
     const { data, error } = await db
       .from("incidents")
-      .select(INCIDENT_SELECT)
+      .select(INCIDENT_DETAIL_SELECT)
       .eq("id", req.params.id)
       .maybeSingle();
     if (error) throw new ApiError(400, error.message);

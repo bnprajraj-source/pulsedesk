@@ -94,6 +94,9 @@ export default function IncidentDetail() {
   }
 
   const resolved = incident.resolved_at !== null;
+  const linkedAlerts = [...(incident.alerts ?? [])].sort(
+    (left, right) => Date.parse(left.opened_at) - Date.parse(right.opened_at),
+  );
 
   return (
     <div>
@@ -154,6 +157,32 @@ export default function IncidentDetail() {
             <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-ink/90">
               {incident.description || "No description recorded."}
             </p>
+          </section>
+
+          <section className="card p-4" aria-label="Related monitoring alerts">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="caps">Related alerts</h2>
+              <span className="text-[11px] text-muted">{linkedAlerts.length} original records</span>
+            </div>
+            {linkedAlerts.length === 0 ? (
+              <p className="text-[12px] text-muted">No monitoring alerts are linked to this incident.</p>
+            ) : (
+              <ol className="space-y-2">
+                {linkedAlerts.map((alert) => (
+                  <li key={alert.id} className="rounded-lg border border-line bg-bg p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <PriorityBadge priority={alert.severity} />
+                      <span className="text-[12px] font-medium">{alert.alert_type.replace(/_/g, " ")}</span>
+                      <span className="ml-auto text-[11px] text-muted">{alert.status}</span>
+                    </div>
+                    <p className="mt-1 text-[12px] text-ink/90">{alert.message}</p>
+                    <p className="mt-1 text-[11px] text-muted">
+                      {alert.server?.name ?? "Unknown server"} · {formatDateTime(alert.opened_at)}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
           </section>
 
           <section className="card p-4" aria-label="Root cause and resolution">

@@ -14,6 +14,7 @@ useful foundation, but it does not yet satisfy the full enterprise scope.
 | P1 | There was no dependency model between servers and services. | Failure impact could not be explained; an explicit service catalog and operator-managed topology with path analysis are implemented in this increment. |
 | P1 | Agent ingestion uses one shared secret and auto-registers any new server name. There is no packaged Linux agent, per-device credential lifecycle, or configurable agent collection interval. | A leaked shared secret can impersonate agents; onboarding and credential revocation are coarse-grained. |
 | P1 | There is no organization/tenant identifier in the current schema; role checks and RLS are user/role based. | The current data model is not suitable for isolating multiple customer organizations. |
+| P1 | Critical alerts created incidents but only reused an incident on the same server, without a bounded time window or registered dependency correlation; concurrent ingestion could race on duplicate alert creation. | Related failures could create separate work items, and repeated events could race into duplicate records. Atomic duplicate suppression and topology-based incident correlation are implemented by the new alert-correlation migration. |
 | P1 | Analytics services cap some reads at 5,000 rows, and several paths treat database errors like empty data. | Large installations can show incomplete counts, while query failures can appear as zero-valued reports. |
 | P2 | Incident records have assignment and resolution fields, but not the requested comment/note, attachment, verification, or complete assignment-history workflow. | Incident response history is less complete than the ticket workflow. |
 | P2 | SLA policies and timing are ticket-oriented; business calendars, incident SLAs, breach escalation rules, and engineer workload forecasting are not complete. | SLA reporting does not cover the full requested operational lifecycle. |
@@ -40,7 +41,11 @@ useful foundation, but it does not yet satisfy the full enterprise scope.
    agent; correlate alerts by resource, time window, and registered dependencies;
    group noise while preserving every original alert. Acceptance: deterministic
    replay tests produce one linked incident for a correlated failure and retain
-   all evidence.
+   all evidence. **Alert correlation is partially implemented:** active duplicate
+   suppression and incident linking across explicit dependency paths are atomic;
+   incident detail lists the retained alert records. Migration
+   `202612240002_alert_correlation.sql` must be applied. Linux agent packaging
+   and persistence-backed integration execution remain outstanding.
 5. **Evidence-led incident investigation** — correlate incidents with telemetry,
    alerts, registered dependency paths, imported logs, and tracked deployments;
    add similar-incident search and ranked root-cause hypotheses. Acceptance:

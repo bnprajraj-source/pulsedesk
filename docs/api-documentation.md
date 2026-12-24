@@ -131,7 +131,12 @@ Content-Type: application/json
 * Unknown `server_name` values auto-register the server.
 * Response `201` with the stored `ServerMetric` row.
 * Every payload runs through threshold evaluation: deduplicated alerts,
-  critical auto-incidents, recovery resolution and Socket.IO fan-out.
+  critical auto-incidents, recovery resolution and Socket.IO fan-out. Active
+  duplicate alerts are suppressed atomically. Critical alerts on explicitly
+  related topology resources are linked to an active incident when their
+  existing alerts are within the 10-minute correlation window. Original alert
+  rows are retained and appear in incident detail; the link records correlation,
+  not a verified root cause.
 * Wrong/missing secret → `401`; invalid payload → `400`; database unconfigured → `503`.
 * A previously connected agent is marked disconnected after
   `AGENT_HEARTBEAT_TIMEOUT_SECONDS` (default 120). A `SERVER_DOWN` alert is
@@ -144,7 +149,7 @@ Content-Type: application/json
 | Method | Path | Roles | Description |
 |--------|------|-------|-------------|
 | GET | `/api/incidents` | ADMIN, ENGINEER, VIEWER | List with `?status=&priority=&server_id=` |
-| GET | `/api/incidents/:id` | same | Detail (`server`, `assignee`, `related_ticket`) |
+| GET | `/api/incidents/:id` | same | Detail (`server`, `assignee`, `related_ticket`, linked original alerts) |
 | POST | `/api/incidents` | ADMIN, ENGINEER | Manual creation (notifies staff) |
 | PATCH | `/api/incidents/:id` | ADMIN, ENGINEER | Status, assignment, `root_cause`, `resolution_notes`, `related_ticket_id`; resolving stamps `resolved_at` |
 

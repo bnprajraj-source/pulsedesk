@@ -149,6 +149,11 @@ export interface Incident {
   server?: Pick<Server, "id" | "name"> | null;
   assignee?: Pick<Profile, "id" | "full_name"> | null;
   related_ticket?: Pick<Ticket, "id" | "number" | "title"> | null;
+  alerts?: Array<
+    Pick<Alert, "id" | "server_id" | "alert_type" | "severity" | "message" | "status" | "opened_at" | "resolved_at"> & {
+      server?: Pick<Server, "id" | "name"> | null;
+    }
+  >;
 }
 
 export interface Alert {

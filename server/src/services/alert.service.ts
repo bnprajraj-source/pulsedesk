@@ -1,6 +1,6 @@
 import type { Alert, AlertType, Server, ServerMetric, TicketPriority } from "@pulsedesk/shared/types";
 import { requireAdmin } from "../lib/supabase";
-import { emitToStaff, emitToUser } from "../sockets";
+import { emitToStaff } from "../sockets";
 import { logAudit } from "./audit.service";
 import { notify, notifyRoles } from "./notification.service";
 
@@ -20,7 +20,6 @@ interface Breach {
 }
 
 const ACTIVE_STATUSES = ["Open", "Acknowledged", "Escalated"] as const;
-const ACTIVE_INCIDENT_STATUSES = ["Investigating", "Identified", "Monitoring"] as const;
 
 /** Evaluate a metric snapshot against a server's configured thresholds. */
 export function detectBreaches(server: Server, m: MetricSnapshot): Breach[] {
@@ -75,108 +74,82 @@ export function detectBreaches(server: Server, m: MetricSnapshot): Breach[] {
   return breaches;
 }
 
-/**
- * Open a single incident for a critical breach, reusing an already-active
- * incident for the same server so repeated failures never duplicate work.
- */
-async function ensureIncident(server: Server, breach: Breach): Promise<string | null> {
+async function openAlertIfNeeded(server: Server, breach: Breach): Promise<Alert | null> {
   const db = requireAdmin();
-  const { data: existing } = await db
-    .from("incidents")
-    .select("id")
-    .eq("server_id", server.id)
-    .in("status", [...ACTIVE_INCIDENT_STATUSES])
-    .limit(1)
-    .maybeSingle();
+  const { data, error } = await db.rpc("raise_correlated_alert", {
+    p_server_id: server.id,
+    p_server_name: server.name,
+    p_alert_type: breach.type,
+    p_severity: breach.severity,
+    p_message: breach.message,
+    p_correlation_window_seconds: 600,
+  });
 
-  if (existing) return existing.id as string;
+  if (error) {
+    console.error("[alerts] correlation failed:", error.message);
+    throw new Error(`Alert correlation failed: ${error.message}`);
+  }
 
-  const { data: incident, error } = await db
-    .from("incidents")
-    .insert({
+  const result = Array.isArray(data) ? data[0] : data;
+  if (!result?.alert_data) {
+    throw new Error("Alert correlation returned no alert record");
+  }
+  if (!result.alert_created) return null;
+
+  const alert = result.alert_data as Alert;
+  const incidentId = alert.incident_id;
+  if (result.incident_created && incidentId) {
+    emitToStaff("incident:created", {
+      id: incidentId,
       title: `Critical infrastructure alert: ${breach.type.replace(/_/g, " ").toLowerCase()} on ${server.name}`,
       description: breach.message,
       priority: "Critical",
-      server_id: server.id,
       status: "Investigating",
-    })
-    .select("id")
-    .single();
-
-  if (error || !incident) {
-    console.error("[alerts] incident auto-create failed:", error?.message);
-    return null;
-  }
-
-  const payload = { id: incident.id, title: breach.message, priority: "Critical", status: "Investigating" };
-  emitToRolesSafe(payload);
-  await notifyRoles(
-    ["ADMIN", "ENGINEER"],
-    {
-      title: "Incident auto-created from critical alert",
-      body: breach.message,
-      link: `/incidents/${incident.id}`,
-    },
-  );
-  await logAudit({
-    actorId: null,
-    action: "incident.auto_create",
-    entityType: "incident",
-    entityId: incident.id,
-    metadata: { server: server.name, alert_type: breach.type },
-  });
-  return incident.id as string;
-}
-
-async function openAlertIfNeeded(server: Server, breach: Breach): Promise<Alert | null> {
-  const db = requireAdmin();
-  const { data: active } = await db
-    .from("alerts")
-    .select("id")
-    .eq("server_id", server.id)
-    .eq("alert_type", breach.type)
-    .in("status", [...ACTIVE_STATUSES])
-    .limit(1)
-    .maybeSingle();
-
-  if (active) return null;
-
-  const incidentId = breach.severity === "Critical" ? await ensureIncident(server, breach) : null;
-  const { data: alert, error } = await db
-    .from("alerts")
-    .insert({
       server_id: server.id,
-      incident_id: incidentId,
-      alert_type: breach.type,
-      severity: breach.severity,
-      message: breach.message,
-      status: "Open",
-    })
-    .select("*")
-    .single();
-
-  if (error || !alert) {
-    console.error("[alerts] insert failed:", error?.message);
-    return null;
+    });
+    await notifyRoles(
+      ["ADMIN", "ENGINEER"],
+      {
+        title: "Incident auto-created from critical alert",
+        body: breach.message,
+        link: `/incidents/${incidentId}`,
+      },
+    );
+    await logAudit({
+      actorId: null,
+      action: "incident.auto_create",
+      entityType: "incident",
+      entityId: incidentId,
+      metadata: { server: server.name, alert_type: breach.type },
+    });
   }
 
   emitToStaff("alert:new", alert);
   await notifyRoles(
     ["ADMIN", "ENGINEER"],
-    { title: `${breach.severity} alert: ${breach.type.replace(/_/g, " ")}`, body: breach.message, link: "/monitoring" },
+    {
+      title: result.correlation_reason === "registered_dependency"
+        ? `${breach.severity} alert correlated to an active incident`
+        : `${breach.severity} alert: ${breach.type.replace(/_/g, " ")}`,
+      body: breach.message,
+      link: incidentId ? `/incidents/${incidentId}` : "/monitoring",
+    },
   );
   await logAudit({
     actorId: null,
-    action: "alert.open",
+    action: result.correlation_reason === "registered_dependency" ? "alert.correlate" : "alert.open",
     entityType: "alert",
     entityId: alert.id,
-    metadata: { server: server.name, type: breach.type, severity: breach.severity },
+    metadata: {
+      server: server.name,
+      type: breach.type,
+      severity: breach.severity,
+      incident_id: incidentId,
+      correlation_reason: result.correlation_reason,
+      related_server_id: result.related_server_id,
+    },
   });
-  return alert as Alert;
-}
-
-function emitToRolesSafe(payload: unknown): void {
-  emitToStaff("incident:created", payload);
+  return alert;
 }
 
 /** Raise a single critical alert when a previously-seen agent stops checking in. */

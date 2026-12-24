@@ -106,4 +106,111 @@ describe.skipIf(!dbEnabled)("database integration (set RUN_DB_TESTS=1 with local
     expect(response.status).toBe(403);
     expect(response.body.error).toBe("Insufficient permissions");
   });
+
+  it("deduplicates active alerts and correlates recent alerts across registered dependencies", async () => {
+    const suffix = Date.now();
+    const serverNames = [
+      `correlation-db-${suffix}`,
+      `correlation-app-${suffix}`,
+      `correlation-app-next-${suffix}`,
+    ];
+    const createdIncidentIds: string[] = [];
+    let serverIds: string[] = [];
+
+    try {
+      const { data: servers, error: serverError } = await admin
+        .from("servers")
+        .insert(serverNames.map((name) => ({ name, hostname: name })))
+        .select("id,name");
+      if (serverError || !servers) throw new Error(serverError?.message ?? "No test servers returned");
+      serverIds = servers.map((server) => server.id);
+
+      const { error: dependencyError } = await admin.from("service_dependencies").insert([
+        { dependent_server_id: serverIds[1], dependency_server_id: serverIds[0], relation_type: "DEPENDS_ON" },
+        { dependent_server_id: serverIds[2], dependency_server_id: serverIds[0], relation_type: "DEPENDS_ON" },
+      ]);
+      if (dependencyError) throw new Error(dependencyError.message);
+
+      const raise = async (serverId: string, serverName: string, type: string, severity = "Critical") => {
+        const { data, error } = await admin.rpc("raise_correlated_alert", {
+          p_server_id: serverId,
+          p_server_name: serverName,
+          p_alert_type: type,
+          p_severity: severity,
+          p_message: `${type} test alert on ${serverName}`,
+          p_correlation_window_seconds: 600,
+        });
+        if (error) throw new Error(error.message);
+        const result = Array.isArray(data) ? data[0] : data;
+        if (!result?.alert_data) throw new Error("Correlation RPC returned no alert");
+        return result as {
+          alert_data: { id: string; incident_id: string | null };
+          alert_created: boolean;
+          incident_created: boolean;
+          correlation_reason: string;
+          related_server_id: string | null;
+        };
+      };
+
+      const earlyWarning = await raise(serverIds[0], serverNames[0], "CPU_THRESHOLD", "High");
+      expect(earlyWarning.alert_created).toBe(true);
+      expect(earlyWarning.alert_data.incident_id).toBeNull();
+
+      const first = await raise(serverIds[0], serverNames[0], "SERVER_DOWN");
+      expect(first.alert_created).toBe(true);
+      expect(first.incident_created).toBe(true);
+      expect(first.correlation_reason).toBe("new_incident");
+      const incidentId = first.alert_data.incident_id;
+      if (!incidentId) throw new Error("Critical alert did not create an incident");
+      createdIncidentIds.push(incidentId);
+
+      const { data: attachedWarning, error: warningError } = await admin
+        .from("alerts")
+        .select("incident_id")
+        .eq("id", earlyWarning.alert_data.id)
+        .single();
+      if (warningError || !attachedWarning) throw new Error(warningError?.message ?? "No warning alert returned");
+      expect(attachedWarning.incident_id).toBe(incidentId);
+
+      const related = await raise(serverIds[1], serverNames[1], "DISK_THRESHOLD");
+      expect(related.alert_created).toBe(true);
+      expect(related.incident_created).toBe(false);
+      expect(related.alert_data.incident_id).toBe(incidentId);
+      expect(related.correlation_reason).toBe("registered_dependency");
+      expect(related.related_server_id).toBe(serverIds[0]);
+
+      const duplicate = await raise(serverIds[1], serverNames[1], "DISK_THRESHOLD");
+      expect(duplicate.alert_created).toBe(false);
+      expect(duplicate.alert_data.id).toBe(related.alert_data.id);
+
+      const { error: ageError } = await admin
+        .from("alerts")
+        .update({ opened_at: new Date(Date.now() - 11 * 60 * 1000).toISOString() })
+        .eq("incident_id", incidentId);
+      if (ageError) throw new Error(ageError.message);
+
+      const outsideWindow = await raise(serverIds[2], serverNames[2], "SERVER_DOWN");
+      expect(outsideWindow.alert_created).toBe(true);
+      expect(outsideWindow.incident_created).toBe(true);
+      expect(outsideWindow.correlation_reason).toBe("new_incident");
+      expect(outsideWindow.alert_data.incident_id).not.toBe(incidentId);
+      if (outsideWindow.alert_data.incident_id) createdIncidentIds.push(outsideWindow.alert_data.incident_id);
+    } finally {
+      if (serverIds.length > 0) {
+        const { error: alertError } = await admin.from("alerts").delete().in("server_id", serverIds);
+        if (alertError) throw new Error(alertError.message);
+      }
+      if (createdIncidentIds.length > 0) {
+        const { error: incidentError } = await admin
+          .from("incidents")
+          .delete()
+          .in("id", [...new Set(createdIncidentIds)]);
+        if (incidentError) throw new Error(incidentError.message);
+      }
+      if (serverIds.length > 0) {
+        const { error } = await admin.from("servers").delete().in("id", serverIds);
+        if (error) throw new Error(error.message);
+      }
+    }
+  });
 });
