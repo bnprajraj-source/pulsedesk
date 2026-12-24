@@ -8,6 +8,7 @@ import alertRoutes from "./alert.routes";
 import notificationRoutes from "./notification.routes";
 import analyticsRoutes from "./analytics.routes";
 import adminRoutes from "./admin.routes";
+import topologyRoutes from "./topology.routes";
 import { authenticate } from "../middleware/auth";
 
 /**
@@ -23,6 +24,7 @@ api.use(authenticate);
 api.use("/", profileRoutes);
 api.use("/tickets", ticketRoutes);
 api.use("/servers", serverRoutes);
+api.use("/topology", topologyRoutes);
 api.use("/incidents", incidentRoutes);
 api.use("/alerts", alertRoutes);
 api.use("/notifications", notificationRoutes);

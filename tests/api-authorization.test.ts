@@ -17,6 +17,18 @@ const protectedRoutes: Array<{ method: "get" | "post" | "patch" | "delete"; path
   { method: "get", path: "/api/tickets" },
   { method: "post", path: "/api/tickets", body: { title: "A brand new ticket" } },
   { method: "get", path: "/api/servers" },
+  { method: "get", path: "/api/topology" },
+  { method: "post", path: "/api/topology/services", body: { name: "Payroll API", kind: "APPLICATION" } },
+  {
+    method: "post",
+    path: "/api/topology/relationships",
+    body: {
+      from_node_id: "service:11111111-2222-4333-8444-555555555555",
+      to_node_id: "server:aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      relation_type: "HOSTED_ON",
+    },
+  },
+  { method: "delete", path: "/api/topology/relationships/11111111-2222-4333-8444-555555555555" },
   { method: "post", path: "/api/servers", body: { name: "srv-01", hostname: "srv-01.local" } },
   { method: "get", path: "/api/incidents" },
   { method: "post", path: "/api/incidents", body: { title: "Outage somewhere" } },

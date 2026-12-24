@@ -49,6 +49,9 @@ built as a production-shaped TypeScript monorepo for a BTech final-year capstone
 - HTTP availability & API response-time probes every 60 s → `source='probe'`
 - Remote agents push metrics to `POST /api/agents/metrics` with a shared secret
 - Multi-server inventory with per-server configurable thresholds and probe URLs
+- Operator-managed service dependency topology across servers, applications,
+  business services, databases, and network resources; impact paths are derived
+  only from registered relationships
 - Seeded `source='demo'` data is labelled **Simulated** in the UI — real rows are
   labelled **Live agent** / **HTTP probe**
 
@@ -96,14 +99,14 @@ pulsedesk/
 │       ├── config/          typed env loading
 │       ├── lib/             Supabase clients (service-role + user-scoped)
 │       ├── middleware/      auth, role gates, Zod validation, rate limits, errors
-│       ├── routes/          profile · tickets · servers · agents · incidents ·
-│       │                    alerts · notifications · analytics · admin
-│       ├── services/        ticket · alert engine · notification · audit · analytics
+│       ├── routes/          profile · tickets · servers · topology · agents ·
+│       │                    incidents · alerts · notifications · analytics · admin
+│       ├── services/        ticket · alert engine · topology · notification · audit · analytics
 │       ├── sockets/         authenticated Socket.IO rooms + emitters
-│       └── jobs/            local collector · probes · escalation · retention
-├── shared/                  types · constants · Zod validation (shared by all 3 apps)
+│       └── jobs/            local collector · probes · heartbeat · escalation · retention
+├── shared/                  types · constants · Zod validation · graph algorithms
 ├── supabase/
-│   ├── migrations/          schema + RLS + triggers + API grants (3 migrations)
+│   ├── migrations/          schema + RLS + triggers + API grants + topology
 │   ├── seed.sql             demo users, servers, simulated metrics, tickets…
 │   └── config.toml
 ├── docs/                    architecture · database · api · installation ·
@@ -198,6 +201,7 @@ attachments with signed URLs · full audit trail. See [`docs/security.md`](docs/
 | [`docs/testing.md`](docs/testing.md) | strategy, layout, determinism, CI |
 | [`docs/security.md`](docs/security.md) | auth, secrets, validation, upload protection |
 | [`docs/deployment.md`](docs/deployment.md) | Supabase/API/web/mobile deployment, CI, hardening checklist |
+| [`docs/upgrade-roadmap.md`](docs/upgrade-roadmap.md) | Audited platform gaps and phased upgrade plan |
 
 ## Version control & GitHub
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { Alert, Server } from "@pulsedesk/shared/types";
+import type { Alert, ResourceCriticality, Server } from "@pulsedesk/shared/types";
 import { api, errorMessage } from "../services/api";
 import { useApi } from "../hooks/useApi";
 import { useRefreshBus } from "../hooks/useSocket";
@@ -36,6 +36,7 @@ interface ThresholdForm {
   memory_threshold: string;
   disk_threshold: string;
   response_time_threshold_ms: string;
+  criticality: ResourceCriticality;
   health_check_url: string;
   is_active: boolean;
 }
@@ -79,6 +80,7 @@ export default function Monitoring() {
       memory_threshold: String(server.memory_threshold),
       disk_threshold: String(server.disk_threshold),
       response_time_threshold_ms: String(server.response_time_threshold_ms),
+      criticality: server.criticality,
       health_check_url: server.health_check_url ?? "",
       is_active: server.is_active,
     });
@@ -93,6 +95,7 @@ export default function Monitoring() {
         memory_threshold: Number(form.memory_threshold),
         disk_threshold: Number(form.disk_threshold),
         response_time_threshold_ms: Number(form.response_time_threshold_ms),
+        criticality: form.criticality,
         health_check_url: form.health_check_url.trim() ? form.health_check_url.trim() : null,
         is_active: form.is_active,
       });
@@ -232,7 +235,15 @@ export default function Monitoring() {
                 <input id="th-disk" type="number" min={1} max={100} className="input" value={form.disk_threshold} onChange={(e) => setForm({ ...form, disk_threshold: e.target.value })} />
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="label" htmlFor="th-criticality">Infrastructure criticality</label>
+                <select id="th-criticality" className="input" value={form.criticality} onChange={(e) => setForm({ ...form, criticality: e.target.value as ResourceCriticality })}>
+                  {(["LOW", "MEDIUM", "HIGH", "CRITICAL"] as ResourceCriticality[]).map((value) => (
+                    <option key={value} value={value}>{value}</option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label className="label" htmlFor="th-resp">
                   Response time alert (ms)

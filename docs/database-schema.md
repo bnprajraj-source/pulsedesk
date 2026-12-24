@@ -8,6 +8,7 @@ Migrations live in `supabase/migrations/` and are applied by the Supabase CLI
 | `202512210001_initial.sql` | Enums, all tables, indexes, auth trigger, RLS policies, storage bucket |
 | `202512210002_operational_hardening.sql` | `updated_at` triggers, `servers.health_check_url`, extra indexes, Realtime publication, storage notes |
 | `202512210003_api_privileges.sql` | Service-role backend grants and authenticated notification reads for Realtime |
+| `202612240001_dependency_topology.sql` | Server criticality, service catalog, explicit dependency edges, topology RLS and indexes |
 
 ## 1. Entity relationship overview
 
@@ -23,6 +24,7 @@ auth.users ─1:1─ profiles ────────┬──< tickets >──
 
 sla_policies ──< tickets (sla_policy_id)
 servers ──< server_metrics
+servers ──< service_dependencies >── service_catalog
 servers ──< alerts ──> incidents ──> tickets (related_ticket_id)
 servers ──< incidents (server_id)
 ```
@@ -89,6 +91,7 @@ the `ticket-attachments` bucket), `mime_type`, `size_bytes`
 | agent_secret_hash | reserved for per-agent credentials |
 | cpu_threshold / memory_threshold / disk_threshold | numeric(5,2), defaults 85/90/90 |
 | response_time_threshold_ms | default 1500 |
+| criticality | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`; editable by monitoring staff |
 | health_check_url | added in migration 2 — probed every minute |
 | is_active | deactivation stops collection/alerting |
 
@@ -98,6 +101,27 @@ the `ticket-attachments` bucket), `mime_type`, `size_bytes`
 `uptime_seconds`, `api_response_time_ms` nullable, `is_available`,
 `source text check in ('agent','probe','demo')`, `collected_at`.
 Composite index `(server_id, collected_at desc)`.
+
+### service_catalog and service_dependencies
+
+`service_catalog` stores explicitly registered applications, business services,
+databases, and network resources, including a description, criticality, active
+state, creator, and timestamps.
+
+`service_dependencies` connects exactly one dependent server/service to exactly
+one dependency server/service. `relation_type` is one of `DEPENDS_ON`,
+`HOSTED_ON`, `CONNECTS_TO`, or `DATA_STORED_IN`. Duplicate edges and direct
+self-dependencies are rejected by database constraints; the API also rejects
+cycles. The arrow direction is **dependent → dependency**. Relationships are
+created by an authorized operator; the system does not infer or seed edges.
+
+The topology API derives current server health from stored metrics and active
+downtime alerts. A service is `IMPACTED` if a registered dependency is down or
+impacted; otherwise it remains `UNKNOWN` until service-level telemetry exists.
+High/critical business services identify their
+registered dependency paths as **single-point-of-failure candidates**; because
+redundancy is not yet modeled, that label is a review prompt, not a confirmed
+availability conclusion.
 
 ### incidents
 `title`, `description`, `priority`, `status` (default `Investigating`),
@@ -127,7 +151,7 @@ index `(recipient_id, is_read)`. Published to Supabase Realtime (migration 2).
 |--------|---------|
 | `handle_new_user()` | `AFTER INSERT ON auth.users` → creates the `profiles` row (role `EMPLOYEE`) |
 | `pulsedesk_current_role()` | stable SECURITY DEFINER helper returning the caller's role for RLS predicates |
-| `set_updated_at()` | BEFORE UPDATE on `profiles`, `tickets`, `servers`, `incidents` |
+| `set_updated_at()` | BEFORE UPDATE on `profiles`, `tickets`, `servers`, `incidents`, `service_catalog` |
 
 ## 5. Row Level Security
 
@@ -144,15 +168,17 @@ Policies (migration 1):
 | notifications | owner only | owner `FOR ALL` (own rows) |
 | audit_logs | admin | — (server writes via service role) |
 | sla_policies | any authenticated | admin `FOR ALL` |
+| service_catalog / service_dependencies | admin, engineer, viewer | admin/engineer `FOR ALL` |
 
 **Defense in depth:** the Express API uses the service-role client (bypasses RLS),
 so every handler re-implements the same visibility rules explicitly (see
 `scopeTicketQuery`, `getAccessibleTicket`, `requireRole`). A direct PostgREST call
 with a user token is still constrained by the policies above.
 
-Migration 3 grants the server-only `service_role` the SQL privileges required to
-operate the API and collector. The authenticated client receives `SELECT` only
-on `notifications`; its owner-only RLS policy continues to scope Realtime rows.
+Migration 3 and the topology migration grant the server-only `service_role` the
+SQL privileges required to operate the API and collector. Authenticated clients
+receive `SELECT` on notifications (owner-filtered by RLS) and topology catalog
+tables (staff-role-filtered by RLS).
 
 ## 6. Storage
 

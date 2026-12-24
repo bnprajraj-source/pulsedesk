@@ -11,7 +11,8 @@
     "./constants": "./constants/index.ts",
     "./constants/*": "./constants/*",
     "./validation": "./validation/index.ts",
-    "./validation/*": "./validation/*"
+    "./validation/*": "./validation/*",
+    "./utils/topology": "./utils/topology.ts"
   },
   "dependencies": {
     "zod": "^3.24.1"

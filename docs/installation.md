@@ -58,7 +58,7 @@ supabase status   # copy API URL, anon key, service_role key
 supabase db reset
 ```
 
-This applies all three migrations and loads `supabase/seed.sql` (demo users, servers,
+This applies all migrations and loads `supabase/seed.sql` (demo users, servers,
 simulated metrics, tickets, incidents, alerts).
 
 **Demo accounts** (local only, password `PulseDesk123!`):
@@ -72,7 +72,7 @@ simulated metrics, tickets, incidents, alerts).
 | `neha.employee@pulsedesk.dev` | EMPLOYEE |
 | `viewer@pulsedesk.dev` | VIEWER |
 
-> On a hosted Supabase project: run all three SQL files in
+> On a hosted Supabase project: run all migration SQL files in
 > `supabase/migrations/` via the SQL editor (in order), then `supabase/seed.sql`
 > if you want demo data.
 

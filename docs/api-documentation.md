@@ -74,9 +74,37 @@ Declared size must match the decoded buffer (±16 bytes).
 |--------|------|-------|-------------|
 | GET | `/api/servers` | ADMIN, ENGINEER, VIEWER | Servers + `latest_metric`, `latest_agent_metric`, `agent_connected`, and `agent_last_seen_at` |
 | POST | `/api/servers` | ADMIN | Register server (name regex `[a-zA-Z0-9._-]`) |
-| PATCH | `/api/servers/:id` | ADMIN | Thresholds, `health_check_url`, `is_active` |
+| PATCH | `/api/servers/:id` | ADMIN | Thresholds, `health_check_url`, `criticality`, `is_active` |
 | DELETE | `/api/servers/:id` | ADMIN | Remove server + metrics → 204 |
 | GET | `/api/servers/:id/metrics?limit=120&source=agent` | ADMIN, ENGINEER, VIEWER | Metric history, ascending by time |
+
+## Dependency topology
+
+All topology endpoints require a Supabase bearer token. `GET` is available to
+ADMIN, ENGINEER, and VIEWER; writes are limited to ADMIN and ENGINEER.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/topology` | Registered servers/services, real health state, and explicitly stored dependency edges |
+| POST | `/api/topology/services` | Register an application, business service, database, or network resource |
+| POST | `/api/topology/relationships` | Add a dependency edge between two registered resources; cycles and duplicates are rejected |
+| DELETE | `/api/topology/relationships/:id` | Remove an explicitly registered edge |
+
+Topology IDs are `server:<uuid>` or `service:<uuid>`. Relationship direction is
+`from_node_id` (dependent) → `to_node_id` (dependency). Example:
+
+```json
+{
+  "from_node_id": "service:11111111-2222-4333-8444-555555555555",
+  "to_node_id": "server:aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+  "relation_type": "HOSTED_ON"
+}
+```
+
+Impact paths traverse only persisted edges. Resources with no telemetry remain
+`UNKNOWN`, not healthy. A high/critical business service's dependency path is
+shown as a single-point-of-failure **candidate** because redundancy is not yet
+represented by the topology model.
 
 ## Monitoring agent ingestion
 
@@ -179,6 +207,7 @@ Server → client events (see `shared/types/index.ts` → `ServerToClientEvents`
 | `ticket:created`, `ticket:updated` | `Ticket` | staff roles + requester/assignee rooms |
 | `incident:created`, `incident:updated` | `Incident` | staff roles |
 | `metric:new` | `ServerMetric` | staff roles |
+| `topology:updated` | no payload | staff/viewer topology views |
 
 Handshake authentication failure closes the socket with
 `Authentication required` / `Invalid or expired session`.

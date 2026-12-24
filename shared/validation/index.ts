@@ -110,10 +110,32 @@ export const serverCreateSchema = z.object({
   memory_threshold: z.coerce.number().min(1).max(100).default(90),
   disk_threshold: z.coerce.number().min(1).max(100).default(90),
   response_time_threshold_ms: z.coerce.number().int().min(50).max(60000).default(1500),
+  criticality: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).default("MEDIUM"),
 });
 
 export const serverUpdateSchema = serverCreateSchema.partial().omit({ name: true }).extend({
   is_active: z.boolean().optional(),
+});
+
+export const topologyServiceCreateSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  kind: z.enum(["APPLICATION", "BUSINESS_SERVICE", "DATABASE", "NETWORK"]),
+  description: z.string().trim().max(1000).nullable().optional(),
+  criticality: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).default("MEDIUM"),
+});
+
+const topologyNodeId = z.string().regex(
+  /^(server|service):[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  "Expected a registered server or service ID",
+);
+
+export const topologyDependencyCreateSchema = z.object({
+  from_node_id: topologyNodeId,
+  to_node_id: topologyNodeId,
+  relation_type: z.enum(["DEPENDS_ON", "HOSTED_ON", "CONNECTS_TO", "DATA_STORED_IN"]),
+}).refine((value) => value.from_node_id !== value.to_node_id, {
+  message: "A resource cannot depend on itself",
+  path: ["to_node_id"],
 });
 
 /** Payload posted by monitoring agents to POST /api/agents/metrics. */

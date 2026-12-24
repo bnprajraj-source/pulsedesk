@@ -271,6 +271,7 @@ const servers: Server[] = SERVER_SEED.map((seed) => {
     memory_threshold: 90,
     disk_threshold: 90,
     response_time_threshold_ms: 1500,
+    criticality: "MEDIUM",
     health_check_url: seed.health_check_url,
     is_active: true,
     created_at: iso(80 * DAY),
@@ -642,6 +643,11 @@ async function route(method: string, url: string, body: unknown): Promise<unknow
   const b = (body ?? {}) as Record<string, unknown>;
   const segments = path.split("/").filter(Boolean); // e.g. ["api","tickets","t-1001","comments"]
 
+  if (path === "/api/topology" && method === "GET") {
+    requireStaffRole(me);
+    return { nodes: [], edges: [] };
+  }
+
   // ---------------------------------------------------------------- profile
   if (path === "/api/profile" && method === "GET") return me;
   if (path === "/api/profile" && method === "PATCH") {
@@ -856,6 +862,7 @@ async function route(method: string, url: string, body: unknown): Promise<unknow
       memory_threshold: Number(b.memory_threshold ?? 90),
       disk_threshold: Number(b.disk_threshold ?? 90),
       response_time_threshold_ms: Number(b.response_time_threshold_ms ?? 1500),
+      criticality: (b.criticality as Server["criticality"]) ?? "MEDIUM",
       health_check_url: (b.health_check_url as string | null) ?? null,
       is_active: true,
       created_at: new Date().toISOString(),

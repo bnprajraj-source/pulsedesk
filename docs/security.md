@@ -84,6 +84,9 @@ Role matrix (summary):
   cannot subscribe to arbitrary rooms.
 * Agent ingestion requires the `x-agent-secret` header on top of payload Zod
   validation (bounds-checked metrics, closed `source` enum).
+* Dependency topology reads are role-gated (ADMIN/ENGINEER/VIEWER); only
+  ADMIN/ENGINEER can add or remove explicit service relationships. The API
+  rejects unregistered endpoints, duplicates, and dependency cycles.
 * Production should terminate TLS at a reverse proxy; Supabase URLs must be
   HTTPS.
 

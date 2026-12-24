@@ -14,6 +14,10 @@ export type AlertType =
   | "WEBSITE_DOWN"
   | "API_RESPONSE_TIME";
 export type MetricSource = "agent" | "probe" | "demo";
+export type TopologyNodeKind = "SERVER" | "APPLICATION" | "BUSINESS_SERVICE" | "DATABASE" | "NETWORK";
+export type TopologyHealth = "HEALTHY" | "DOWN" | "IMPACTED" | "UNKNOWN" | "DISABLED";
+export type ResourceCriticality = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+export type DependencyRelation = "DEPENDS_ON" | "HOSTED_ON" | "CONNECTS_TO" | "DATA_STORED_IN";
 
 export interface Profile {
   id: string;
@@ -75,6 +79,7 @@ export interface Server {
   memory_threshold: number;
   disk_threshold: number;
   response_time_threshold_ms: number;
+  criticality: ResourceCriticality;
   health_check_url: string | null;
   is_active: boolean;
   created_at: string;
@@ -83,6 +88,32 @@ export interface Server {
   latest_agent_metric?: ServerMetric | null;
   agent_connected?: boolean;
   agent_last_seen_at?: string | null;
+}
+
+export interface TopologyNode {
+  id: string;
+  resource_id: string;
+  kind: TopologyNodeKind;
+  name: string;
+  description: string | null;
+  criticality: ResourceCriticality;
+  health: TopologyHealth;
+  last_seen_at: string | null;
+  simulated: boolean;
+  single_point_of_failure_candidate: boolean;
+}
+
+export interface TopologyEdge {
+  id: string;
+  from_node_id: string;
+  to_node_id: string;
+  relation_type: DependencyRelation;
+  created_at: string;
+}
+
+export interface TopologyResponse {
+  nodes: TopologyNode[];
+  edges: TopologyEdge[];
 }
 
 export interface ServerMetric {
@@ -219,6 +250,7 @@ export interface ServerToClientEvents {
   "incident:created": (payload: Incident) => void;
   "incident:updated": (payload: Incident) => void;
   "metric:new": (payload: ServerMetric) => void;
+  "topology:updated": () => void;
 }
 
 export interface ClientToServerEvents {

@@ -43,8 +43,8 @@ pulsedesk/
 ┌────────────────────────────────────────────────────────────┴─────────────┐
 │                            Express API (server)                          │
 │  middleware: helmet → cors → json → rate-limit → auth → role → routes    │
-│  routes: profile · tickets · servers · agents · incidents · alerts ·     │
-│          notifications · analytics · admin                               │
+│  routes: profile · tickets · servers · topology · agents · incidents ·  │
+│          alerts · notifications · analytics · admin                      │
 │  services: ticket · alert · notification · audit · analytics             │
 │  sockets: authenticated rooms (user:<id>, role:<ROLE>, staff)            │
 │  jobs: local collector (30s) · probes (60s) · heartbeat (30–60s) ·      │
@@ -97,6 +97,7 @@ mobile bundles only ever contain the publishable anon key.
 | `ticket:created` / `ticket:updated` | Socket.IO | Requester, assignee, staff |
 | `incident:created` / `incident:updated` | Socket.IO | Staff |
 | `metric:new` | Socket.IO | Staff/viewer monitoring views |
+| `topology:updated` | Socket.IO | Staff/viewer topology views |
 
 Design rules:
 
@@ -154,7 +155,24 @@ Design rules:
 * **Retention**: metrics older than `METRIC_RETENTION_HOURS` (default 168 h) are
   pruned hourly.
 
-## 7. Ticket & incident lifecycle
+## 7. Dependency topology and impact analysis
+
+* `service_catalog` holds operator-registered application, business-service,
+  database, and network resources. `service_dependencies` stores explicit
+  dependent → dependency edges to those entries or registered servers.
+* No topology edges are seeded or guessed. Engineers/admins add relationships;
+  self-links, duplicates, and cycles are rejected. The interactive web graph
+  filters resources, zooms, selects nodes, and displays the actual registered
+  impact paths.
+* Server health is derived from the latest persisted telemetry and active
+  downtime alerts. Service health propagates only along explicit dependency
+  edges. A service with a failed dependency becomes `IMPACTED`; it remains
+  `UNKNOWN` without service-level telemetry rather than being presumed healthy.
+* A dependency path from a high/critical business service is flagged as a
+  single-point-of-failure candidate. Redundancy is not modeled yet, so the UI
+  makes this a review prompt rather than a definitive availability claim.
+
+## 8. Ticket & incident lifecycle
 
 * **SLA**: on creation the API looks up the active `sla_policies` row for the
   priority and stamps `due_at`; changing priority re-computes it. Analytics compare
@@ -169,7 +187,7 @@ Design rules:
   alerts; investigation fields (`root_cause`, `resolution_notes`, assignment,
   related ticket) complete the record.
 
-## 8. Job scheduler
+## 9. Job scheduler
 
 | Job | Interval | Toggle | Purpose |
 |-----|----------|--------|---------|
@@ -182,7 +200,7 @@ Design rules:
 All timers are `unref()`'d and the HTTP server shuts down gracefully on
 SIGINT/SIGTERM.
 
-## 9. Error handling & observability
+## 10. Error handling & observability
 
 * `ApiError(status, message, details)` for expected failures; a single Express
   error handler maps Zod errors (400 + `details`), body-parser errors (400/413) and
@@ -192,7 +210,7 @@ SIGINT/SIGTERM.
 * `GET /health` reports service liveness plus configuration state
   (database/collector/probe toggles) for ops checks.
 
-## 10. Monorepo tooling
+## 11. Monorepo tooling
 
 * **npm workspaces** (`apps/*`, `server`, `shared`) with symlinked
   `@pulsedesk/shared` package (types/constants/validation entry points).

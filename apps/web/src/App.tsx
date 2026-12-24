@@ -11,6 +11,7 @@ import Dashboard from "./pages/Dashboard";
 import Tickets from "./pages/Tickets";
 import TicketDetail from "./pages/TicketDetail";
 import Monitoring from "./pages/Monitoring";
+import Topology from "./pages/Topology";
 import Incidents from "./pages/incidents/Incidents";
 import IncidentDetail from "./pages/incidents/IncidentDetail";
 import Analytics from "./pages/analytics/Analytics";
@@ -48,6 +49,14 @@ export default function App() {
                 element={
                   <RequireRole roles={STAFF_ROLES}>
                     <Monitoring />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/topology"
+                element={
+                  <RequireRole roles={STAFF_ROLES}>
+                    <Topology />
                   </RequireRole>
                 }
               />

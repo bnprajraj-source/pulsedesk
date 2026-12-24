@@ -76,6 +76,9 @@ export function ServerCard({ server, uptimePercent, onOpen, onEdit }: ServerCard
             <span className="rounded-full border border-line bg-bg px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
               {server.environment}
             </span>
+            <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+              {server.criticality}
+            </span>
             {!server.is_active ? (
               <span className="rounded-full border border-gray-400/40 bg-gray-400/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
                 Disabled

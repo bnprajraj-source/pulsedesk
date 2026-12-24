@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Network,
   Moon,
   Search,
   Siren,
@@ -57,6 +58,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
     title: "Observability",
     items: [
       { to: "/monitoring", label: "Monitoring", icon: Gauge, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
+      { to: "/topology", label: "Topology", icon: Network, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
       { to: "/analytics", label: "Analytics", icon: BarChart3, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
     ],
   },
@@ -79,6 +81,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/tickets\/[^/]+$/, "Ticket detail"],
   [/^\/tickets$/, "Tickets"],
   [/^\/monitoring$/, "Monitoring"],
+  [/^\/topology$/, "Dependency topology"],
   [/^\/incidents\/[^/]+$/, "Incident detail"],
   [/^\/incidents$/, "Incidents"],
   [/^\/analytics$/, "Analytics"],
@@ -193,6 +196,7 @@ export default function AppLayout() {
   useSocketEvent("incident:created", () => invalidateRefresh());
   useSocketEvent("incident:updated", () => invalidateRefresh());
   useSocketEvent("metric:new", () => invalidateRefresh());
+  useSocketEvent("topology:updated", () => invalidateRefresh());
 
   // ------------------------------------------------------------------ actions
   const openNotification = useCallback(
