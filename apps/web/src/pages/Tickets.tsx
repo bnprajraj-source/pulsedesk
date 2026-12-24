@@ -15,6 +15,7 @@ import { TicketTable } from "../components/tickets/TicketTable";
 import { TicketFilters } from "../components/tickets/TicketFilters";
 import type { TicketFilterValue } from "../components/tickets/TicketFilters";
 import { TicketFormModal } from "../components/tickets/TicketFormModal";
+import { TICKET_STATUSES } from "@pulsedesk/shared/constants";
 
 const EMPTY_FILTERS: TicketFilterValue = { search: "", status: "", priority: "", category: "" };
 const PAGE_SIZE = 10;
@@ -25,7 +26,11 @@ export default function Tickets() {
   const { role } = useAuth();
   const canCreate = role === "ADMIN" || role === "ENGINEER" || role === "EMPLOYEE";
 
-  const [filters, setFilters] = useState<TicketFilterValue>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<TicketFilterValue>(() => {
+    const requestedStatus = new URLSearchParams(location.search).get("status");
+    const status = TICKET_STATUSES.find((candidate) => candidate === requestedStatus) ?? "";
+    return { ...EMPTY_FILTERS, status };
+  });
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(
     () => (location.state as { openNew?: boolean } | null)?.openNew === true,

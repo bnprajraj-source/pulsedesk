@@ -476,10 +476,17 @@ export default function Dashboard() {
             {/* status summary */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               {(["Open", "In Progress", "Pending", "Resolved", "Closed"] as const).map((status) => (
-                <div key={status} className="card p-3">
+                <button
+                  key={status}
+                  type="button"
+                  className="card p-3 text-left transition hover:border-accent/50 hover:bg-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                  onClick={() => navigate(`/tickets?status=${encodeURIComponent(status)}`)}
+                  aria-label={`View ${status} tickets (${myTicketsEmployee.loading ? "loading" : byStatus[status]})`}
+                  title={`View ${status} tickets`}
+                >
                   <p className="text-[11px] text-muted">{status}</p>
                   <p className="mt-1 text-xl font-semibold tabular-nums">{myTicketsEmployee.loading ? "—" : byStatus[status]}</p>
-                </div>
+                </button>
               ))}
             </div>
 
