@@ -26,7 +26,7 @@ import { StatusBadge, PriorityBadge } from "../components/common/Badge";
 import { AlertFeed } from "../components/monitoring/AlertFeed";
 import { ServerCard } from "../components/monitoring/ServerCard";
 import { BarBreakdown, TrendLine } from "../components/charts/Charts";
-import { BarChart3, Eye, Gauge, Plus, Siren, Ticket as TicketIcon, UserRound } from "lucide-react";
+import { ArrowRight, BarChart3, Bell, Eye, Gauge, Plus, Siren, Ticket as TicketIcon, UserRound } from "lucide-react";
 import { compact, pct, timeAgo } from "../utils/format";
 
 interface AdminStats {
@@ -446,6 +446,7 @@ export default function Dashboard() {
   // ------------------------------------------------------------- EMPLOYEE
   if (role === "EMPLOYEE") {
     const tickets = myTicketsEmployee.data?.items ?? [];
+    const showGettingStarted = !myTicketsEmployee.loading && !myTicketsEmployee.error && tickets.length === 0;
     const byStatus = {
       Open: tickets.filter((t) => t.status === "Open").length,
       "In Progress": tickets.filter((t) => t.status === "In Progress").length,
@@ -460,18 +461,65 @@ export default function Dashboard() {
 
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-4">
-            {/* CTA */}
-            <Card className="flex flex-wrap items-center justify-between gap-4" tinted>
-              <div>
-                <h2 className="text-[15px] font-semibold">Need something fixed?</h2>
-                <p className="mt-1 text-[13px] text-muted">
-                  Raise a ticket and the support team will pick it up — you'll get status updates as it moves.
+            {showGettingStarted ? (
+              <Card tinted>
+                <SectionTitle>Get started</SectionTitle>
+                <h2 className="font-display text-lg font-bold tracking-tight">Turn a real issue into a tracked resolution</h2>
+                <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted">
+                  Tickets you create are saved to your workspace and handled by the support team—not sample data.
                 </p>
-              </div>
-              <button type="button" className="btn inline-flex items-center gap-1.5" onClick={() => navigate("/tickets", { state: { openNew: true } })}>
-                <Plus size={15} /> Create ticket
-              </button>
-            </Card>
+                <ol className="mt-4 grid gap-3 md:grid-cols-3">
+                  <li className="rounded-xl border border-line/80 bg-surface/50 p-3">
+                    <span className="caps text-accent">01 · Report</span>
+                    <p className="mt-1 text-[13px] font-semibold">Describe the issue</p>
+                    <p className="mt-1 min-h-10 text-[12px] leading-relaxed text-muted">Include who or what is affected and when it started.</p>
+                    <button
+                      type="button"
+                      className="btn mt-3 inline-flex w-full items-center justify-center gap-1.5"
+                      onClick={() => navigate("/tickets", { state: { openNew: true } })}
+                    >
+                      Create ticket <ArrowRight size={14} />
+                    </button>
+                  </li>
+                  <li className="rounded-xl border border-line/80 bg-surface/50 p-3">
+                    <span className="caps text-accent">02 · Track</span>
+                    <p className="mt-1 text-[13px] font-semibold">Follow the resolution</p>
+                    <p className="mt-1 min-h-10 text-[12px] leading-relaxed text-muted">Check status, comments, and updates from support.</p>
+                    <button
+                      type="button"
+                      className="btn-ghost mt-3 inline-flex w-full items-center justify-center gap-1.5"
+                      onClick={() => navigate("/tickets")}
+                    >
+                      View my tickets <ArrowRight size={14} />
+                    </button>
+                  </li>
+                  <li className="rounded-xl border border-line/80 bg-surface/50 p-3">
+                    <span className="caps text-accent">03 · Stay informed</span>
+                    <p className="mt-1 text-[13px] font-semibold">Read team updates</p>
+                    <p className="mt-1 min-h-10 text-[12px] leading-relaxed text-muted">Open notifications for ticket and service updates.</p>
+                    <button
+                      type="button"
+                      className="btn-ghost mt-3 inline-flex w-full items-center justify-center gap-1.5"
+                      onClick={() => navigate("/notifications")}
+                    >
+                      <Bell size={14} /> Open notifications
+                    </button>
+                  </li>
+                </ol>
+              </Card>
+            ) : (
+              <Card className="flex flex-wrap items-center justify-between gap-4" tinted>
+                <div>
+                  <h2 className="text-[15px] font-semibold">Need something fixed?</h2>
+                  <p className="mt-1 text-[13px] text-muted">
+                    Raise a ticket and the support team will pick it up — you'll get status updates as it moves.
+                  </p>
+                </div>
+                <button type="button" className="btn inline-flex items-center gap-1.5" onClick={() => navigate("/tickets", { state: { openNew: true } })}>
+                  <Plus size={15} /> Create ticket
+                </button>
+              </Card>
+            )}
 
             {/* status summary */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -512,12 +560,7 @@ export default function Dashboard() {
                 <EmptyState
                   icon={TicketIcon}
                   title="No tickets yet"
-                  hint="When you raise a request it will show up here with live status."
-                  action={
-                    <button type="button" className="btn" onClick={() => navigate("/tickets", { state: { openNew: true } })}>
-                      Create your first ticket
-                    </button>
-                  }
+                  hint="Your tickets and live status will appear here after you submit your first request."
                 />
               ) : (
                 <ul className="divide-y divide-line">
