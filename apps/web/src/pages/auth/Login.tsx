@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { Activity, ArrowRight, KeyRound, MonitorSmartphone, Server, ShieldCheck, Ticket } from "lucide-react";
+import { Activity, ArrowRight, Eye, EyeOff, KeyRound, MonitorSmartphone, Server, ShieldCheck, Ticket } from "lucide-react";
 import type { UserRole } from "@pulsedesk/shared/types";
 import { ROLE_HOME_PATH, USER_ROLES } from "@pulsedesk/shared/constants";
 import { useAuth } from "../../context/AuthContext";
@@ -38,8 +38,22 @@ export default function Login() {
 
   const [mode, setMode] = useState<Mode>("signin");
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => {
+    try {
+      return localStorage.getItem("pulsedesk.remembered-email") ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberEmail, setRememberEmail] = useState(() => {
+    try {
+      return localStorage.getItem("pulsedesk.remembered-email") !== null;
+    } catch {
+      return false;
+    }
+  });
   const [demoRole, setDemoRole] = useState<UserRole>("ADMIN");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +70,12 @@ export default function Login() {
     try {
       if (mode === "signin") {
         await signIn(email.trim(), password);
+        try {
+          if (rememberEmail) localStorage.setItem("pulsedesk.remembered-email", email.trim());
+          else localStorage.removeItem("pulsedesk.remembered-email");
+        } catch {
+          // Login should remain usable if browser storage is unavailable.
+        }
         toast.success("Welcome back");
       } else if (mode === "signup") {
         const result = await signUp(email.trim(), password, fullName.trim());
@@ -290,18 +310,40 @@ export default function Login() {
                   <label className="label" htmlFor="login-password">
                     Password
                   </label>
-                  <input
-                    id="login-password"
-                    type="password"
-                    className="input"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                  />
+                  <div className="relative">
+                    <input
+                      id="login-password"
+                      type={showPassword ? "text" : "password"}
+                      className="input pr-10"
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((visible) => !visible)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted transition-colors hover:text-ink"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
                 </div>
+              ) : null}
+
+              {mode === "signin" ? (
+                <label className="flex items-center gap-2 text-[12px] text-muted">
+                  <input
+                    type="checkbox"
+                    checked={rememberEmail}
+                    onChange={(event) => setRememberEmail(event.target.checked)}
+                    className="h-4 w-4 rounded border-line accent-accent"
+                  />
+                  Remember my email
+                </label>
               ) : null}
 
               <button type="submit" className="btn w-full" disabled={busy || !supabaseConfigured}>

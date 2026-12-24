@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Search,
   Siren,
   Sun,
   Ticket,
@@ -29,6 +30,7 @@ import { api } from "../services/api";
 import { useApi } from "../hooks/useApi";
 import { connectSocket, disconnectSocket, invalidateRefresh, useSocketEvent } from "../hooks/useSocket";
 import { initials, timeAgo } from "../utils/format";
+import { CommandPalette } from "../components/common/CommandPalette";
 
 // ---------------------------------------------------------------------------
 // Navigation model
@@ -129,11 +131,23 @@ export default function AppLayout() {
   const [bellOpen, setBellOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [commandOpen, setCommandOpen] = useState(false);
 
   const bellRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   useOutsideClick(bellRef, () => setBellOpen(false));
   useOutsideClick(menuRef, () => setMenuOpen(false));
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Close mobile drawer on navigation.
   useEffect(() => {
@@ -326,6 +340,17 @@ export default function AppLayout() {
 
           <div className="flex-1" />
 
+          <button
+            type="button"
+            onClick={() => setCommandOpen(true)}
+            className="hidden items-center gap-2 rounded-lg border border-line bg-bg/50 px-2.5 py-1.5 text-[12px] text-muted transition-colors hover:border-accent/40 hover:text-ink sm:flex"
+            aria-label="Open quick navigation"
+          >
+            <Search size={14} />
+            <span>Quick find</span>
+            <kbd className="rounded border border-line bg-surface px-1.5 py-0.5 text-[10px]">Ctrl K</kbd>
+          </button>
+
           {/* notification bell */}
           <div className="relative" ref={bellRef}>
             <button
@@ -424,6 +449,7 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
+      <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} role={role} />
     </div>
   );
 }

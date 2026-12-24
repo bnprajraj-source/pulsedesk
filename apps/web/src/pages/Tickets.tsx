@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Ticket } from "@pulsedesk/shared/types";
 import type { Paginated } from "@pulsedesk/shared/types";
-import { Plus, RefreshCw } from "lucide-react";
+import { Download, Plus, RefreshCw } from "lucide-react";
 import { api } from "../services/api";
 import { useApi } from "../hooks/useApi";
 import { useRefreshBus } from "../hooks/useSocket";
@@ -60,6 +60,39 @@ export default function Tickets() {
   const result = state.data;
   const filtersActive = Object.values(filters).some((v) => v !== "");
 
+  const exportCsv = () => {
+    const rows = result?.items ?? [];
+    if (rows.length === 0) return;
+
+    const escape = (value: string | number | null | undefined) => {
+      const text = value === null || value === undefined ? "" : String(value);
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+    const header = ["Number", "Title", "Description", "Category", "Priority", "Status", "Requester", "Assignee", "Created", "Updated"];
+    const body = rows.map((ticket) => [
+      ticket.number,
+      ticket.title,
+      ticket.description,
+      ticket.category,
+      ticket.priority,
+      ticket.status,
+      ticket.requester?.full_name,
+      ticket.assignee?.full_name,
+      ticket.created_at,
+      ticket.updated_at,
+    ]);
+    const csv = [header, ...body].map((row) => row.map((value) => escape(value)).join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `pulsedesk-tickets-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div>
       <PageHeader
@@ -70,6 +103,17 @@ export default function Tickets() {
             <button type="button" className="btn-ghost" onClick={state.reload} aria-label="Refresh tickets">
               <span className="inline-flex items-center gap-1.5">
                 <RefreshCw size={14} /> Refresh
+              </span>
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={exportCsv}
+              disabled={!result || result.items.length === 0}
+              aria-label="Export tickets to CSV"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Download size={14} /> Export CSV
               </span>
             </button>
             {canCreate ? (
