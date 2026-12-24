@@ -7,6 +7,7 @@ import { ROLE_HOME_PATH, USER_ROLES } from "@pulsedesk/shared/constants";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { supabase } from "../../services/supabase";
+import { Modal } from "../../components/common/Modal";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -17,10 +18,30 @@ const MODE_TABS: Array<{ id: Mode; label: string }> = [
 ];
 
 const FEATURES = [
-  { icon: Ticket, text: "SLA ticketing with audit trail" },
-  { icon: Server, text: "Live server health & metrics" },
-  { icon: ShieldCheck, text: "Alert triage & incidents" },
-  { icon: MonitorSmartphone, text: "Realtime updates — no refresh" },
+  {
+    icon: Ticket,
+    text: "SLA ticketing with audit trail",
+    title: "SLA Ticketing",
+    description: "Create and assign support tickets, track priority and status, and keep a complete audit trail of every action.",
+  },
+  {
+    icon: Server,
+    text: "Live server health & metrics",
+    title: "Live Infrastructure",
+    description: "Monitor CPU, memory, disk, availability, response time, and server uptime from one operational view.",
+  },
+  {
+    icon: ShieldCheck,
+    text: "Alert triage & incidents",
+    title: "Alert Triage",
+    description: "Acknowledge threshold alerts, escalate critical issues, declare incidents, and coordinate investigation.",
+  },
+  {
+    icon: MonitorSmartphone,
+    text: "Realtime updates — no refresh",
+    title: "Realtime Operations",
+    description: "Receive live socket updates for tickets, incidents, alerts, metrics, and notifications across connected devices.",
+  },
 ];
 
 const STATS = [
@@ -58,6 +79,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [activeFeature, setActiveFeature] = useState<(typeof FEATURES)[number] | null>(null);
 
   // Already signed in (or demo active) → role landing page.
   if (!loading && (session || isDemo)) return <Navigate to={role ? ROLE_HOME_PATH[role] ?? "/" : "/"} replace />;
@@ -192,10 +214,17 @@ export default function Login() {
             {FEATURES.map((feature) => (
               <li
                 key={feature.text}
-                className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-[12.5px] text-violet-50/90 backdrop-blur-md"
+                className=""
               >
-                <feature.icon size={14} className="text-fuchsia-300" />
-                {feature.text}
+                <button
+                  type="button"
+                  onClick={() => setActiveFeature(feature)}
+                  className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-[12.5px] text-violet-50/90 backdrop-blur-md transition-all hover:border-fuchsia-300/50 hover:bg-white/15 focus-visible:outline-white"
+                  aria-label={`Learn more about ${feature.title}`}
+                >
+                  <feature.icon size={14} className="text-fuchsia-300" />
+                  {feature.text}
+                </button>
               </li>
             ))}
           </ul>
@@ -392,6 +421,26 @@ export default function Login() {
           </div>
         </div>
       </div>
+      <Modal
+        open={activeFeature !== null}
+        onClose={() => setActiveFeature(null)}
+        title={activeFeature?.title ?? "PulseDesk feature"}
+        width="max-w-md"
+        footer={
+          <button type="button" className="btn" onClick={() => setActiveFeature(null)}>
+            Got it
+          </button>
+        }
+      >
+        {activeFeature ? (
+          <div className="flex gap-3">
+            <span className="logo-mark h-10 w-10 shrink-0 rounded-xl">
+              <activeFeature.icon size={18} />
+            </span>
+            <p className="text-[13px] leading-relaxed text-muted">{activeFeature.description}</p>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }
