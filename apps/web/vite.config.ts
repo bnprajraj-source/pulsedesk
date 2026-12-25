@@ -8,4 +8,16 @@ const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url));
 export default defineConfig({
   envDir: path.resolve(workspaceRoot),
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom", "react-router-dom"],
+          charts: ["recharts"],
+          icons: ["lucide-react"],
+          realtime: ["socket.io-client"],
+        },
+      },
+    },
+  },
 });

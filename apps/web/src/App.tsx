@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import type { UserRole } from "@pulsedesk/shared/types";
 import { ThemeProvider } from "./context/ThemeContext";
@@ -5,28 +6,28 @@ import { ToastProvider } from "./context/ToastContext";
 import { AuthProvider } from "./context/AuthContext";
 import { RequireAuth, RequireRole } from "./routes/ProtectedRoute";
 import AppLayout from "./layouts/AppLayout";
-import Landing from "./pages/Landing";
-import Login from "./pages/auth/Login";
-import ResetPassword from "./pages/auth/ResetPassword";
-import Dashboard from "./pages/Dashboard";
-import Tickets from "./pages/Tickets";
-import TicketDetail from "./pages/TicketDetail";
-import Monitoring from "./pages/Monitoring";
-import Topology from "./pages/Topology";
-import Incidents from "./pages/incidents/Incidents";
-import IncidentDetail from "./pages/incidents/IncidentDetail";
-import Analytics from "./pages/analytics/Analytics";
-import Admin from "./pages/admin/Admin";
-import Notifications from "./pages/Notifications";
-import Profile from "./pages/Profile";
-import NotFound from "./pages/NotFound";
-import Knowledge from "./pages/knowledge/Knowledge";
-import Assets from "./pages/assets/Assets";
-import Changes from "./pages/changes/Changes";
-import PortalRequests from "./pages/portal/PortalRequests";
-import StatusPage from "./pages/StatusPage";
-import Portal from "./pages/Portal";
-import MaintenanceWindows from "./pages/maintenance/MaintenanceWindows";
+const Landing = lazy(() => import("./pages/Landing"));
+const Login = lazy(() => import("./pages/auth/Login"));
+const ResetPassword = lazy(() => import("./pages/auth/ResetPassword"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Tickets = lazy(() => import("./pages/Tickets"));
+const TicketDetail = lazy(() => import("./pages/TicketDetail"));
+const Monitoring = lazy(() => import("./pages/Monitoring"));
+const Topology = lazy(() => import("./pages/Topology"));
+const Incidents = lazy(() => import("./pages/incidents/Incidents"));
+const IncidentDetail = lazy(() => import("./pages/incidents/IncidentDetail"));
+const Analytics = lazy(() => import("./pages/analytics/Analytics"));
+const Admin = lazy(() => import("./pages/admin/Admin"));
+const Notifications = lazy(() => import("./pages/Notifications"));
+const Profile = lazy(() => import("./pages/Profile"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const Knowledge = lazy(() => import("./pages/knowledge/Knowledge"));
+const Assets = lazy(() => import("./pages/assets/Assets"));
+const Changes = lazy(() => import("./pages/changes/Changes"));
+const PortalRequests = lazy(() => import("./pages/portal/PortalRequests"));
+const StatusPage = lazy(() => import("./pages/StatusPage"));
+const Portal = lazy(() => import("./pages/Portal"));
+const MaintenanceWindows = lazy(() => import("./pages/maintenance/MaintenanceWindows"));
 
 /** Staff roles that may see monitoring, incidents and analytics. */
 const STAFF_ROLES: UserRole[] = ["ADMIN", "ENGINEER", "VIEWER"];
@@ -36,7 +37,8 @@ export default function App() {
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>
-          <Routes>
+          <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" /></div>}>
+            <Routes>
             {/* ------------------------------------------------------ public */}
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
@@ -133,7 +135,8 @@ export default function App() {
               <Route path="/profile" element={<Profile />} />
               <Route path="*" element={<NotFound />} />
             </Route>
-          </Routes>
+            </Routes>
+          </Suspense>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>

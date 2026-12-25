@@ -13,6 +13,18 @@ const server = http.createServer(app);
 // Single Socket.IO instance shared with service layer emitters.
 initSocket(server);
 
+if (process.env.NODE_ENV === "production") {
+  if (!env.isDatabaseConfigured) {
+    throw new Error("Production startup blocked: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
+  }
+  if (!env.isAuthConfigured) {
+    throw new Error("Production startup blocked: SUPABASE_URL and SUPABASE_ANON_KEY are required.");
+  }
+  if (!env.agentSecret) {
+    throw new Error("Production startup blocked: MONITORING_AGENT_SECRET is required.");
+  }
+}
+
 server.listen(env.port, () => {
   console.log(`PulseDesk API listening on http://localhost:${env.port}`);
   if (!env.isDatabaseConfigured) {

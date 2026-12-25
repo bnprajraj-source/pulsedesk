@@ -43,6 +43,18 @@ app.get("/health", (_req, res) => {
   });
 });
 
+app.get("/ready", (_req, res) => {
+  if (!env.isDatabaseConfigured || !env.isAuthConfigured) {
+    res.status(503).json({
+      ok: false,
+      database: env.isDatabaseConfigured ? "configured" : "missing",
+      auth: env.isAuthConfigured ? "configured" : "missing",
+    });
+    return;
+  }
+  res.json({ ok: true, database: "configured", auth: "configured" });
+});
+
 // API ----------------------------------------------------------------------
 app.use("/api", apiRoutes);
 

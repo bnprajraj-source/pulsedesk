@@ -36,6 +36,8 @@ services:
         sync: false
       - key: VITE_API_URL
         sync: false
+      - key: VITE_ENABLE_DEMO_MODE
+        value: "false"
     routes:
       - type: rewrite
         source: /*

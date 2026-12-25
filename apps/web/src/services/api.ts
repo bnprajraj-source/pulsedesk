@@ -1,6 +1,6 @@
 import axios from "axios";
 import type { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from "axios";
-import { supabase } from "./supabase";
+import { DEMO_MODE_ENABLED, supabase } from "./supabase";
 import * as demoBackend from "./demoBackend";
 
 export type QueryParams = Record<string, string | number | boolean | null | undefined>;
@@ -18,7 +18,7 @@ export type QueryParams = Record<string, string | number | boolean | null | unde
  */
 export const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
 
-const DEMO_MODE = !supabase;
+export const DEMO_MODE = !supabase && DEMO_MODE_ENABLED;
 
 interface NormalizedError extends Error {
   status?: number;
@@ -116,4 +116,3 @@ export function errorMessage(error: unknown, fallback = "Something went wrong"):
   return fallback;
 }
 
-export { DEMO_MODE };

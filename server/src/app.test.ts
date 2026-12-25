@@ -37,6 +37,18 @@ describe("PulseDesk API", () => {
     });
   });
 
+  describe("GET /ready", () => {
+    it("returns 503 while database and auth are unconfigured", async () => {
+      const response = await request(app).get("/ready");
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({
+        ok: false,
+        database: "missing",
+        auth: "missing",
+      });
+    });
+  });
+
   // -------------------------------------------------------------------------
   // Authentication matrix (no token)
   // -------------------------------------------------------------------------

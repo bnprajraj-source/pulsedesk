@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import type { Profile, UserRole } from "@pulsedesk/shared/types";
-import { supabase } from "../services/supabase";
+import { DEMO_MODE_ENABLED, supabase } from "../services/supabase";
 import { api } from "../services/api";
 import { clearDemoRole, currentDemoRole, getDemoProfile, setDemoRole } from "../services/demoBackend";
 
@@ -29,11 +29,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const isDemo = supabase === null;
+  const isDemo = supabase === null && DEMO_MODE_ENABLED;
 
   // ---------------------------------------------------------------- demo boot
   useEffect(() => {
     if (supabase) return;
+    if (!DEMO_MODE_ENABLED) {
+      setLoading(false);
+      return;
+    }
     try {
       const active = sessionStorage.getItem(DEMO_SESSION_KEY);
       if (active === "1") {
@@ -88,13 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile]);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    if (!supabase) throw new Error("Supabase is not configured — use demo mode instead.");
+    if (!supabase) throw new Error("Real authentication is not configured.");
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw new Error(error.message);
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, fullName: string) => {
-    if (!supabase) throw new Error("Supabase is not configured — use demo mode instead.");
+    if (!supabase) throw new Error("Real authentication is not configured.");
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -121,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sendPasswordReset = useCallback(async (email: string) => {
-    if (!supabase) throw new Error("Supabase is not configured — demo mode has no passwords.");
+    if (!supabase) throw new Error("Password reset is unavailable because authentication is not configured.");
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
@@ -137,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const enterDemo = useCallback((role: UserRole) => {
-    if (supabase) return; // demo mode only exists without Supabase config
+    if (supabase || !DEMO_MODE_ENABLED) return;
     setDemoRole(role);
     try {
       sessionStorage.setItem(DEMO_SESSION_KEY, "1");

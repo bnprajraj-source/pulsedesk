@@ -172,6 +172,9 @@ npm run dev:mobile     # Expo → scan QR with Expo Go
 > Without Supabase configured, the web login offers a clearly-labelled
 > **Demo mode** role picker so the interface can be reviewed offline. Any metric
 > with `source='demo'` is simulated and shown as *Simulated* in the UI.
+> Demo mode is development-only by default and is automatically disabled in
+> production builds. Set `VITE_ENABLE_DEMO_MODE=true` only for a deliberately
+> isolated demo environment.
 
 ## Monitoring agents
 

@@ -6,7 +6,7 @@ import type { UserRole } from "@pulsedesk/shared/types";
 import { ROLE_HOME_PATH, USER_ROLES } from "@pulsedesk/shared/constants";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
-import { supabase } from "../../services/supabase";
+import { DEMO_MODE_ENABLED, supabase } from "../../services/supabase";
 import { Modal } from "../../components/common/Modal";
 
 type Mode = "signin" | "signup" | "forgot";
@@ -397,7 +397,7 @@ export default function Login() {
             </form>
 
             {/* ------------------------------------------------- demo panel */}
-            {!supabaseConfigured ? (
+            {!supabaseConfigured && DEMO_MODE_ENABLED ? (
               <div className="mt-6 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
                 <div className="flex items-center gap-2">
                   <KeyRound size={15} className="text-amber-600 dark:text-amber-400" />
