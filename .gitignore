@@ -3,6 +3,7 @@ dist/
 build/
 .expo/
 coverage/
+supabase/.temp/
 .env
 .env.*
 !.env.example
