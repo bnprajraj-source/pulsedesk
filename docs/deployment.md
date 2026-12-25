@@ -50,7 +50,10 @@ npm run start --workspace=@pulsedesk/server   # tsx src/server.ts
 
 * Expose the port (`PORT`) and use HTTPS at the proxy; Socket.IO works through
   standard HTTP/1.1 upgrades.
-* Verify with `GET /health` → `{"ok":true,...,"database":"configured"}`.
+* Verify process health with `GET /health`, then verify database connectivity
+  with `GET /ready` → `{"ok":true,"database":"ready","auth":"configured"}`.
+  `/health` is intentionally independent of database connectivity so the
+  process can still be diagnosed when the database is unavailable.
 * Background jobs start automatically; disable with `ENABLE_LOCAL_COLLECTOR=false`
   / `ENABLE_PROBES=false` if the host's metrics are not meaningful.
 * Graceful shutdown on SIGTERM/SIGINT is built in.

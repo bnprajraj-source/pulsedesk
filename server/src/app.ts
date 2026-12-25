@@ -2,6 +2,7 @@ import express = require("express");
 import cors = require("cors");
 import helmet from "helmet";
 import { env } from "./config/env";
+import { admin } from "./lib/supabase";
 import { apiLimiter } from "./middleware/rateLimit";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import apiRoutes from "./routes";
@@ -43,16 +44,32 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.get("/ready", (_req, res) => {
-  if (!env.isDatabaseConfigured || !env.isAuthConfigured) {
-    res.status(503).json({
-      ok: false,
-      database: env.isDatabaseConfigured ? "configured" : "missing",
-      auth: env.isAuthConfigured ? "configured" : "missing",
-    });
-    return;
+app.get("/ready", async (_req, res) => {
+  let database = env.isDatabaseConfigured ? "unavailable" : "missing";
+  if (admin) {
+    try {
+      const { error } = await admin
+        .from("profiles")
+        .select("id", { head: true })
+        .limit(0)
+        .abortSignal(AbortSignal.timeout(5000));
+      if (!error) {
+        database = "ready";
+      } else {
+        console.error("[readiness] database query failed", {
+          code: error.code,
+        });
+      }
+    } catch (error) {
+      console.error("[readiness] database query failed", {
+        name: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
   }
-  res.json({ ok: true, database: "configured", auth: "configured" });
+
+  const auth = env.isAuthConfigured ? "configured" : "missing";
+  const ready = database === "ready" && auth === "configured";
+  res.status(ready ? 200 : 503).json({ ok: ready, database, auth });
 });
 
 // API ----------------------------------------------------------------------
