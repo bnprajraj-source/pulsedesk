@@ -26,6 +26,48 @@ export const TICKET_CATEGORIES = [
   "General",
 ] as const;
 
+export const KB_CATEGORIES = [
+  "Getting Started",
+  "Hardware",
+  "Software",
+  "Network",
+  "Security",
+  "Access & Permissions",
+  "Troubleshooting",
+  "General",
+] as const;
+
+export const ASSET_TYPES = [
+  "Laptop",
+  "Desktop",
+  "Server",
+  "Monitor",
+  "Printer",
+  "Network",
+  "Mobile",
+  "Software License",
+  "Other",
+] as const;
+
+export const ASSET_STATUSES = ["In Stock", "In Use", "Under Repair", "Retired", "Lost"] as const;
+
+export const CHANGE_TYPES = ["Standard", "Normal", "Emergency"] as const;
+export const CHANGE_RISKS = ["Low", "Medium", "High"] as const;
+export const CHANGE_STATUSES = [
+  "Draft",
+  "Pending Approval",
+  "Approved",
+  "Rejected",
+  "Scheduled",
+  "Implementing",
+  "Completed",
+  "Failed",
+  "Backed Out",
+  "Cancelled",
+] as const;
+
+export const PORTAL_REQUEST_STATUSES = ["Submitted", "In Review", "In Progress", "Resolved", "Closed"] as const;
+
 export const DEFAULT_THRESHOLDS = {
   cpu: 85,
   memory: 90,
@@ -55,8 +97,8 @@ export const ALLOWED_ATTACHMENT_MIME_TYPES = [
 
 /** Role → landing route after sign-in. */
 export const ROLE_HOME_PATH: Record<string, string> = {
-  ADMIN: "/",
-  ENGINEER: "/",
+  ADMIN: "/dashboard",
+  ENGINEER: "/dashboard",
   EMPLOYEE: "/tickets",
   VIEWER: "/monitoring",
 };

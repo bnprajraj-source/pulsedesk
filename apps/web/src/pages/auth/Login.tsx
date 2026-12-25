@@ -85,7 +85,7 @@ export default function Login() {
   const emailInputRef = useRef<HTMLInputElement>(null);
 
   // Already signed in (or demo active) → role landing page.
-  if (!loading && (session || isDemo)) return <Navigate to={role ? ROLE_HOME_PATH[role] ?? "/" : "/"} replace />;
+  if (!loading && (session || isDemo)) return <Navigate to={role ? ROLE_HOME_PATH[role] ?? "/dashboard" : "/dashboard"} replace />;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -426,7 +426,7 @@ export default function Login() {
                   className="mt-3 w-full rounded-full bg-amber-500 px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
                   onClick={() => {
                     enterDemo(demoRole);
-                    navigate(ROLE_HOME_PATH[demoRole] ?? "/", { replace: true });
+                    navigate(ROLE_HOME_PATH[demoRole] ?? "/dashboard", { replace: true });
                   }}
                 >
                   Enter demo ({demoRole})

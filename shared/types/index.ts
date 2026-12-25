@@ -82,6 +82,7 @@ export interface Server {
   criticality: ResourceCriticality;
   health_check_url: string | null;
   is_active: boolean;
+  status_page_enabled?: boolean;
   created_at: string;
   updated_at: string;
   latest_metric?: ServerMetric | null;
@@ -142,6 +143,7 @@ export interface Incident {
   server_id: string | null;
   assignee_id: string | null;
   related_ticket_id: string | null;
+  is_public?: boolean;
   started_at: string;
   resolved_at: string | null;
   created_at: string;
@@ -219,6 +221,154 @@ export interface Paginated<T> {
   page: number;
   size: number;
   total: number;
+}
+
+// ---------------------------------------------------------------------------
+// Knowledge base · Assets · Change management · Portal · Status page
+// ---------------------------------------------------------------------------
+
+export type AssetType =
+  | "Laptop"
+  | "Desktop"
+  | "Server"
+  | "Monitor"
+  | "Printer"
+  | "Network"
+  | "Mobile"
+  | "Software License"
+  | "Other";
+export type AssetStatus = "In Stock" | "In Use" | "Under Repair" | "Retired" | "Lost";
+export type ChangeType = "Standard" | "Normal" | "Emergency";
+export type ChangeRisk = "Low" | "Medium" | "High";
+export type ChangeStatus =
+  | "Draft"
+  | "Pending Approval"
+  | "Approved"
+  | "Rejected"
+  | "Scheduled"
+  | "Implementing"
+  | "Completed"
+  | "Failed"
+  | "Backed Out"
+  | "Cancelled";
+export type PortalRequestStatus = "Submitted" | "In Review" | "In Progress" | "Resolved" | "Closed";
+export type PublicComponentStatus = "operational" | "degraded" | "outage" | "maintenance";
+
+export interface KbArticle {
+  id: string;
+  title: string;
+  category: string;
+  body: string;
+  tags: string[];
+  author_id: string | null;
+  is_published: boolean;
+  view_count: number;
+  helpful_count: number;
+  not_helpful_count: number;
+  created_at: string;
+  updated_at: string;
+  author?: Pick<Profile, "id" | "full_name"> | null;
+}
+
+export interface Asset {
+  id: string;
+  asset_tag: string;
+  name: string;
+  type: AssetType;
+  status: AssetStatus;
+  manufacturer: string | null;
+  model: string | null;
+  serial_number: string | null;
+  location: string | null;
+  assigned_to: string | null;
+  purchase_date: string | null;
+  warranty_expiry: string | null;
+  cost: number | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  assignee?: Pick<Profile, "id" | "full_name" | "email"> | null;
+}
+
+export interface ChangeRequest {
+  id: string;
+  title: string;
+  description: string | null;
+  affected_service: string | null;
+  change_type: ChangeType;
+  risk_level: ChangeRisk;
+  status: ChangeStatus;
+  implementation_plan: string | null;
+  rollback_plan: string | null;
+  requested_by: string | null;
+  assignee_id: string | null;
+  approver_id: string | null;
+  decision_notes: string | null;
+  approved_at: string | null;
+  scheduled_start: string | null;
+  scheduled_end: string | null;
+  implemented_at: string | null;
+  created_at: string;
+  updated_at: string;
+  requester?: Pick<Profile, "id" | "full_name" | "email"> | null;
+  approver?: Pick<Profile, "id" | "full_name"> | null;
+  assignee?: Pick<Profile, "id" | "full_name"> | null;
+}
+
+export interface MaintenanceWindow {
+  id: string;
+  title: string;
+  description: string | null;
+  server_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  is_public: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface PortalRequest {
+  id: string;
+  reference: string;
+  name: string;
+  email: string;
+  subject: string;
+  description: string;
+  category: string;
+  priority: TicketPriority;
+  status: PortalRequestStatus;
+  linked_ticket_id: string | null;
+  created_at: string;
+  updated_at: string;
+  linked_ticket?: Pick<Ticket, "id" | "number" | "title" | "status"> | null;
+}
+
+export interface PublicStatusComponent {
+  id: string;
+  name: string;
+  environment: string;
+  status: PublicComponentStatus;
+}
+
+export interface PublicStatus {
+  overall: "operational" | "degraded" | "outage";
+  generated_at: string;
+  components: PublicStatusComponent[];
+  active_incidents: Array<{
+    id: string;
+    title: string;
+    status: IncidentStatus;
+    priority: TicketPriority;
+    started_at: string;
+    resolved_at: string | null;
+  }>;
+  upcoming_maintenance: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    starts_at: string;
+    ends_at: string;
+  }>;
 }
 
 export interface TicketStats {

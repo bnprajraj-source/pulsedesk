@@ -47,7 +47,7 @@ export function RequireRole({ roles, children }: { roles: UserRole[]; children: 
         <p className="mt-1 text-[13px] text-muted">
           Required {roles.length > 1 ? "roles" : "role"}: {roles.map((r) => ROLE_LABELS[r] ?? r).join(", ")}.
         </p>
-        <a href="/" className="btn mt-5 inline-block">
+        <a href="/dashboard" className="btn mt-5 inline-block">
           Back to home
         </a>
       </div>

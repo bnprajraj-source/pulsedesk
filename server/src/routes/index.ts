@@ -9,16 +9,25 @@ import notificationRoutes from "./notification.routes";
 import analyticsRoutes from "./analytics.routes";
 import adminRoutes from "./admin.routes";
 import topologyRoutes from "./topology.routes";
+import knowledgeRoutes from "./knowledge.routes";
+import assetRoutes from "./asset.routes";
+import changeRoutes from "./change.routes";
+import portalRoutes from "./portal.routes";
+import maintenanceRoutes from "./maintenance.routes";
+import publicRoutes from "./public.routes";
 import { authenticate } from "../middleware/auth";
 
 /**
  * All /api routes live behind Supabase bearer-token authentication except the
- * agent ingestion endpoint (authenticated with the agent secret instead).
+ * agent ingestion endpoint (authenticated with the agent secret instead) and
+ * the public status page / customer portal endpoints.
  */
 const api = Router();
 
 // Agent ingestion authenticates with x-agent-secret — mount before auth.
 api.use("/agents", agentRoutes);
+// Public, unauthenticated status page and customer portal endpoints.
+api.use("/public", publicRoutes);
 
 api.use(authenticate);
 api.use("/", profileRoutes);
@@ -30,5 +39,10 @@ api.use("/alerts", alertRoutes);
 api.use("/notifications", notificationRoutes);
 api.use("/analytics", analyticsRoutes);
 api.use("/admin", adminRoutes);
+api.use("/knowledge", knowledgeRoutes);
+api.use("/assets", assetRoutes);
+api.use("/changes", changeRoutes);
+api.use("/portal", portalRoutes);
+api.use("/maintenance-windows", maintenanceRoutes);
 
 export default api;

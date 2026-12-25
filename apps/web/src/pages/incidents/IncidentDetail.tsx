@@ -172,6 +172,21 @@ export default function IncidentDetail() {
                   </button>
                 ))}
               </div>
+              <label className="mt-1 inline-flex cursor-pointer items-center gap-2 text-[12px] text-muted">
+                <input
+                  type="checkbox"
+                  checked={Boolean(incident.is_public)}
+                  disabled={busy}
+                  onChange={(e) =>
+                    void patch(
+                      { is_public: e.target.checked },
+                      e.target.checked ? "Incident published to status page" : "Incident hidden from status page",
+                    )
+                  }
+                  className="h-3.5 w-3.5 accent-[rgb(var(--accent))]"
+                />
+                Show on public status page
+              </label>
             </div>
           ) : (
             <p className="rounded-lg border border-line bg-bg px-3 py-2 text-[12px] text-muted">

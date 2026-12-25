@@ -5,6 +5,7 @@ import { ToastProvider } from "./context/ToastContext";
 import { AuthProvider } from "./context/AuthContext";
 import { RequireAuth, RequireRole } from "./routes/ProtectedRoute";
 import AppLayout from "./layouts/AppLayout";
+import Landing from "./pages/Landing";
 import Login from "./pages/auth/Login";
 import ResetPassword from "./pages/auth/ResetPassword";
 import Dashboard from "./pages/Dashboard";
@@ -19,6 +20,13 @@ import Admin from "./pages/admin/Admin";
 import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
+import Knowledge from "./pages/knowledge/Knowledge";
+import Assets from "./pages/assets/Assets";
+import Changes from "./pages/changes/Changes";
+import PortalRequests from "./pages/portal/PortalRequests";
+import StatusPage from "./pages/StatusPage";
+import Portal from "./pages/Portal";
+import MaintenanceWindows from "./pages/maintenance/MaintenanceWindows";
 
 /** Staff roles that may see monitoring, incidents and analytics. */
 const STAFF_ROLES: UserRole[] = ["ADMIN", "ENGINEER", "VIEWER"];
@@ -30,8 +38,11 @@ export default function App() {
         <AuthProvider>
           <Routes>
             {/* ------------------------------------------------------ public */}
+            <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/status" element={<StatusPage />} />
+            <Route path="/portal" element={<Portal />} />
 
             {/* --------------------------------------------- authenticated */}
             <Route
@@ -41,9 +52,27 @@ export default function App() {
                 </RequireAuth>
               }
             >
-              <Route path="/" element={<Dashboard />} />
+              <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/tickets" element={<Tickets />} />
               <Route path="/tickets/:id" element={<TicketDetail />} />
+              <Route path="/knowledge" element={<Knowledge />} />
+              <Route path="/changes" element={<Changes />} />
+              <Route
+                path="/assets"
+                element={
+                  <RequireRole roles={STAFF_ROLES}>
+                    <Assets />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/portal-requests"
+                element={
+                  <RequireRole roles={STAFF_ROLES}>
+                    <PortalRequests />
+                  </RequireRole>
+                }
+              />
               <Route
                 path="/monitoring"
                 element={
@@ -89,6 +118,14 @@ export default function App() {
                 element={
                   <RequireRole roles={["ADMIN"]}>
                     <Admin />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/maintenance"
+                element={
+                  <RequireRole roles={["ADMIN"]}>
+                    <MaintenanceWindows />
                   </RequireRole>
                 }
               />

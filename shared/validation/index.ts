@@ -3,7 +3,14 @@ import { z } from "zod";
 import {
   ALERT_STATUSES,
   ALERT_TYPES,
+  ASSET_STATUSES,
+  ASSET_TYPES,
+  CHANGE_RISKS,
+  CHANGE_STATUSES,
+  CHANGE_TYPES,
   INCIDENT_STATUSES,
+  KB_CATEGORIES,
+  PORTAL_REQUEST_STATUSES,
   TICKET_CATEGORIES,
   TICKET_PRIORITIES,
   TICKET_STATUSES,
@@ -85,6 +92,7 @@ export const incidentUpdateSchema = z.object({
   related_ticket_id: uuid.nullable().optional(),
   root_cause: z.string().max(5000).nullable().optional(),
   resolution_notes: z.string().max(5000).nullable().optional(),
+  is_public: z.boolean().optional(),
 });
 
 export const incidentQuerySchema = z.object({
@@ -111,6 +119,7 @@ export const serverCreateSchema = z.object({
   disk_threshold: z.coerce.number().min(1).max(100).default(90),
   response_time_threshold_ms: z.coerce.number().int().min(50).max(60000).default(1500),
   criticality: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).default("MEDIUM"),
+  status_page_enabled: z.boolean().default(false),
 });
 
 export const serverUpdateSchema = serverCreateSchema.partial().omit({ name: true }).extend({
@@ -179,6 +188,201 @@ export const auditLogQuerySchema = paginationSchema.extend({
 
 export const analyticsQuerySchema = dateRangeSchema.extend({
   category: z.string().max(100).optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Knowledge base
+// ---------------------------------------------------------------------------
+
+const kbCategoryEnum = z.enum(KB_CATEGORIES as unknown as [string, ...string[]]);
+
+export const kbArticleCreateSchema = z.object({
+  title: z.string().trim().min(3).max(200),
+  category: kbCategoryEnum.default("General"),
+  body: z.string().trim().min(10).max(50000),
+  tags: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+  is_published: z.boolean().default(false),
+});
+
+export const kbArticleUpdateSchema = z.object({
+  title: z.string().trim().min(3).max(200).optional(),
+  category: kbCategoryEnum.optional(),
+  body: z.string().trim().min(10).max(50000).optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
+  is_published: z.boolean().optional(),
+});
+
+export const kbArticleQuerySchema = paginationSchema.extend({
+  search: z.string().max(200).optional(),
+  category: z.string().max(100).optional(),
+  published: z.enum(["true", "false"]).optional(),
+  sort: z.enum(["created_at", "updated_at", "view_count", "helpful_count", "title"]).default("updated_at"),
+  order: z.enum(["asc", "desc"]).default("desc"),
+});
+
+export const kbVoteSchema = z.object({
+  helpful: z.boolean(),
+});
+
+// ---------------------------------------------------------------------------
+// Asset inventory
+// ---------------------------------------------------------------------------
+
+const dateOnly = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .refine(
+    (value) =>
+      !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
+      new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value,
+    "Use a valid calendar date",
+  )
+  .nullable()
+  .optional();
+
+const costSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z.coerce.number().min(0).max(100000000).nullable().optional(),
+);
+
+export const assetCreateSchema = z.object({
+  asset_tag: z.string().trim().min(2).max(60),
+  name: z.string().trim().min(2).max(150),
+  type: z.enum(ASSET_TYPES as unknown as [string, ...string[]]).default("Other"),
+  status: z.enum(ASSET_STATUSES as unknown as [string, ...string[]]).default("In Stock"),
+  manufacturer: z.string().trim().max(120).nullable().optional(),
+  model: z.string().trim().max(120).nullable().optional(),
+  serial_number: z.string().trim().max(120).nullable().optional(),
+  location: z.string().trim().max(150).nullable().optional(),
+  assigned_to: uuid.nullable().optional(),
+  purchase_date: dateOnly,
+  warranty_expiry: dateOnly,
+  cost: costSchema,
+  notes: z.string().trim().max(2000).nullable().optional(),
+});
+
+export const assetUpdateSchema = assetCreateSchema.partial();
+
+export const assetQuerySchema = paginationSchema.extend({
+  search: z.string().max(200).optional(),
+  type: z.enum(ASSET_TYPES as unknown as [string, ...string[]]).optional(),
+  status: z.enum(ASSET_STATUSES as unknown as [string, ...string[]]).optional(),
+  assigned_to: uuid.optional(),
+  sort: z.enum(["created_at", "updated_at", "name", "asset_tag", "warranty_expiry", "cost"]).default("created_at"),
+  order: z.enum(["asc", "desc"]).default("desc"),
+});
+
+// ---------------------------------------------------------------------------
+// Change management
+// ---------------------------------------------------------------------------
+
+export const changeCreateSchema = z
+  .object({
+    title: z.string().trim().min(3).max(200),
+    description: z.string().trim().max(5000).nullable().optional(),
+    affected_service: z.string().trim().max(200).nullable().optional(),
+    change_type: z.enum(CHANGE_TYPES as unknown as [string, ...string[]]).default("Normal"),
+    risk_level: z.enum(CHANGE_RISKS as unknown as [string, ...string[]]).default("Low"),
+    implementation_plan: z.string().trim().max(10000).nullable().optional(),
+    rollback_plan: z.string().trim().max(10000).nullable().optional(),
+    assignee_id: uuid.nullable().optional(),
+    scheduled_start: z.coerce.date().nullable().optional(),
+    scheduled_end: z.coerce.date().nullable().optional(),
+    submit: z.boolean().default(false),
+  })
+  .refine((v) => !v.scheduled_start || !v.scheduled_end || v.scheduled_end > v.scheduled_start, {
+    message: "Scheduled end must be after the start",
+    path: ["scheduled_end"],
+  });
+
+export const changeUpdateSchema = z
+  .object({
+    title: z.string().trim().min(3).max(200).optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    affected_service: z.string().trim().max(200).nullable().optional(),
+    change_type: z.enum(CHANGE_TYPES as unknown as [string, ...string[]]).optional(),
+    risk_level: z.enum(CHANGE_RISKS as unknown as [string, ...string[]]).optional(),
+    status: z.enum(CHANGE_STATUSES as unknown as [string, ...string[]]).optional(),
+    implementation_plan: z.string().trim().max(10000).nullable().optional(),
+    rollback_plan: z.string().trim().max(10000).nullable().optional(),
+    assignee_id: uuid.nullable().optional(),
+    scheduled_start: z.coerce.date().nullable().optional(),
+    scheduled_end: z.coerce.date().nullable().optional(),
+  })
+  .refine((v) => !v.scheduled_start || !v.scheduled_end || v.scheduled_end > v.scheduled_start, {
+    message: "Scheduled end must be after the start",
+    path: ["scheduled_end"],
+  });
+
+export const changeDecisionSchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  notes: z.string().trim().max(2000).nullable().optional(),
+});
+
+export const changeQuerySchema = paginationSchema.extend({
+  status: z.enum(CHANGE_STATUSES as unknown as [string, ...string[]]).optional(),
+  change_type: z.enum(CHANGE_TYPES as unknown as [string, ...string[]]).optional(),
+  risk_level: z.enum(CHANGE_RISKS as unknown as [string, ...string[]]).optional(),
+  search: z.string().max(200).optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Maintenance windows & public status page
+// ---------------------------------------------------------------------------
+
+export const maintenanceWindowCreateSchema = z
+  .object({
+    title: z.string().trim().min(3).max(200),
+    description: z.string().trim().max(2000).nullable().optional(),
+    server_id: uuid.nullable().optional(),
+    starts_at: z.coerce.date(),
+    ends_at: z.coerce.date(),
+    is_public: z.boolean().default(false),
+  })
+  .refine((v) => v.ends_at > v.starts_at, {
+    message: "End time must be after the start time",
+    path: ["ends_at"],
+  });
+
+export const maintenanceWindowUpdateSchema = z.object({
+  title: z.string().trim().min(3).max(200).optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
+  server_id: uuid.nullable().optional(),
+  starts_at: z.coerce.date().optional(),
+  ends_at: z.coerce.date().optional(),
+  is_public: z.boolean().optional(),
+});
+
+export const publicVisibilitySchema = z.object({
+  is_public: z.boolean(),
+});
+
+// ---------------------------------------------------------------------------
+// Customer portal
+// ---------------------------------------------------------------------------
+
+export const portalRequestCreateSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(320),
+  subject: z.string().trim().min(3).max(200),
+  description: z.string().trim().min(10).max(5000),
+  category: z.enum(TICKET_CATEGORIES as unknown as [string, ...string[]]).default("General"),
+  priority: z.enum(TICKET_PRIORITIES as unknown as [string, ...string[]]).default("Medium"),
+});
+
+export const portalTrackQuerySchema = z.object({
+  email: z.string().trim().email().max(320),
+});
+
+export const portalRequestUpdateSchema = z.object({
+  status: z.enum(PORTAL_REQUEST_STATUSES as unknown as [string, ...string[]]).optional(),
+  priority: z.enum(TICKET_PRIORITIES as unknown as [string, ...string[]]).optional(),
+  linked_ticket_id: uuid.nullable().optional(),
+});
+
+export const portalRequestQuerySchema = paginationSchema.extend({
+  status: z.enum(PORTAL_REQUEST_STATUSES as unknown as [string, ...string[]]).optional(),
+  search: z.string().max(200).optional(),
 });
 
 export type TicketCreateInput = z.infer<typeof ticketCreateSchema>;

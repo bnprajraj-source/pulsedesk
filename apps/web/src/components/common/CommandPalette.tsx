@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
+  BookOpen,
+  Boxes,
   Gauge,
+  GitPullRequest,
+  Inbox,
   LayoutDashboard,
   Plus,
   Search,
@@ -31,6 +35,10 @@ const COMMANDS: CommandItem[] = [
   { label: "Incidents", description: "Review major outages", to: "/incidents", icon: Siren, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
   { label: "Monitoring", description: "Check server and website health", to: "/monitoring", icon: Gauge, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
   { label: "Analytics", description: "Analyze performance and SLA trends", to: "/analytics", icon: BarChart3, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
+  { label: "Change management", description: "Plan, approve and track changes", to: "/changes", icon: GitPullRequest },
+  { label: "Knowledge base", description: "Search runbooks and how-to articles", to: "/knowledge", icon: BookOpen },
+  { label: "Asset inventory", description: "Browse hardware and software assets", to: "/assets", icon: Boxes, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
+  { label: "Portal requests", description: "Triage public customer portal requests", to: "/portal-requests", icon: Inbox, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
   { label: "Admin console", description: "Manage users and workspace settings", to: "/admin", icon: Users, roles: ["ADMIN"] },
   { label: "Profile", description: "Update account details", to: "/profile", icon: UserRound },
 ];

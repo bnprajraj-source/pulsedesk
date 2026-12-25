@@ -39,6 +39,7 @@ interface ThresholdForm {
   criticality: ResourceCriticality;
   health_check_url: string;
   is_active: boolean;
+  status_page_enabled: boolean;
 }
 
 export default function Monitoring() {
@@ -83,6 +84,7 @@ export default function Monitoring() {
       criticality: server.criticality,
       health_check_url: server.health_check_url ?? "",
       is_active: server.is_active,
+      status_page_enabled: Boolean(server.status_page_enabled),
     });
   };
 
@@ -98,6 +100,7 @@ export default function Monitoring() {
         criticality: form.criticality,
         health_check_url: form.health_check_url.trim() ? form.health_check_url.trim() : null,
         is_active: form.is_active,
+        status_page_enabled: form.status_page_enabled,
       });
       toast.success(`Thresholds updated for ${editServer.name}`);
       setEditServer(null);
@@ -257,10 +260,21 @@ export default function Monitoring() {
                 <input id="th-url" type="url" className="input" placeholder="https://…" value={form.health_check_url} onChange={(e) => setForm({ ...form, health_check_url: e.target.value })} />
               </div>
             </div>
-            <label className="flex items-center gap-2 text-[13px]">
-              <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="h-4 w-4 accent-[rgb(var(--accent))]" />
-              Server is active (collecting metrics)
-            </label>
+            <div className="space-y-2">
+              <label className="flex items-center gap-2 text-[13px]">
+                <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="h-4 w-4 accent-[rgb(var(--accent))]" />
+                Server is active (collecting metrics)
+              </label>
+              <label className="flex items-center gap-2 text-[13px]">
+                <input
+                  type="checkbox"
+                  checked={form.status_page_enabled}
+                  onChange={(e) => setForm({ ...form, status_page_enabled: e.target.checked })}
+                  className="h-4 w-4 accent-[rgb(var(--accent))]"
+                />
+                Publish this component on the public status page
+              </label>
+            </div>
             <div className="flex items-center gap-2 rounded-lg border border-line bg-bg px-3 py-2 text-[12px] text-muted">
               <Settings2 size={14} /> Alerts fire when a metric crosses its threshold for consecutive samples.
             </div>

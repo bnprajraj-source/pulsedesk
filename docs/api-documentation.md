@@ -205,6 +205,71 @@ All accept `?from=ISO&to=ISO` (default: last 30 days) and optionally
 | DELETE | `/api/admin/sla-policies/:id` | Delete → 204 |
 | GET | `/api/admin/audit-logs?page&size&action&entity_type` | Paginated audit trail with actor join |
 
+## Knowledge base · Assets · Changes · Portal · Status page
+
+New tables (migration `202612250001_portal_kb_assets_changes.sql`): `kb_articles`,
+`assets`, `change_requests`, `maintenance_windows`, `portal_requests`, plus
+`servers.status_page_enabled` and `incidents.is_public`.
+
+### Knowledge base (`/api/knowledge`)
+| Method | Endpoint | Access | Notes |
+|--------|----------|--------|-------|
+| GET | `/api/knowledge?search&category&published&page&size&sort&order` | Any authenticated | EMPLOYEE only sees published articles |
+| GET | `/api/knowledge/:id` | Any authenticated | Increments `view_count`; drafts 404 for non-staff |
+| POST | `/api/knowledge` | ADMIN, ENGINEER | `{title, category, body, tags[], is_published}` |
+| PATCH | `/api/knowledge/:id` | ADMIN, ENGINEER | Partial update; publish/unpublish |
+| DELETE | `/api/knowledge/:id` | ADMIN | 204 |
+| POST | `/api/knowledge/:id/vote` | Any authenticated | `{helpful: boolean}` |
+
+### Asset inventory (`/api/assets`)
+| Method | Endpoint | Access | Notes |
+|--------|----------|--------|-------|
+| GET | `/api/assets?search&type&status&assigned_to&page&size&sort&order` | Any authenticated | Paginated with assignee join |
+| GET | `/api/assets/stats` | Any authenticated | Totals by status/type, total cost, warranty expiring within 30 days |
+| GET | `/api/assets/assignees` | ADMIN, ENGINEER, VIEWER | Active profiles for assignment picker |
+| POST | `/api/assets` | ADMIN, ENGINEER | 409 on duplicate `asset_tag` |
+| PATCH | `/api/assets/:id` | ADMIN, ENGINEER | Partial update |
+| DELETE | `/api/assets/:id` | ADMIN | 204 |
+
+### Change management (`/api/changes`)
+| Method | Endpoint | Access | Notes |
+|--------|----------|--------|-------|
+| GET | `/api/changes?status&change_type&risk_level&search&page&size` | Any authenticated | Paginated |
+| GET | `/api/changes/:id` | Any authenticated | |
+| POST | `/api/changes` | ADMIN, ENGINEER, EMPLOYEE | `submit: true` starts in `Pending Approval`, otherwise `Draft` |
+| PATCH | `/api/changes/:id` | ADMIN, ENGINEER | Field edits + guarded transitions (422 on invalid transition) |
+| POST | `/api/changes/:id/decision` | ADMIN | `{decision: "approve" \| "reject", notes?}` while `Pending Approval` |
+| DELETE | `/api/changes/:id` | ADMIN | Only `Draft`, `Rejected`, `Cancelled` |
+
+Workflow: `Draft → Pending Approval → Approved | Rejected`; `Approved → Scheduled | Implementing | Cancelled`;
+`Scheduled → Implementing | Cancelled`; `Implementing → Completed | Failed | Backed Out`;
+`Failed → Backed Out | Implementing`; `Rejected → Draft`.
+
+### Maintenance windows (`/api/maintenance-windows`)
+| Method | Endpoint | Access | Notes |
+|--------|----------|--------|-------|
+| GET | `/api/maintenance-windows` | ADMIN, ENGINEER, VIEWER | Upcoming and past |
+| POST | `/api/maintenance-windows` | ADMIN | `{title, description?, server_id?, starts_at, ends_at, is_public}` |
+| PATCH | `/api/maintenance-windows/:id` | ADMIN | Partial update |
+| DELETE | `/api/maintenance-windows/:id` | ADMIN | 204 |
+
+### Staff portal queue (`/api/portal`)
+| Method | Endpoint | Access | Notes |
+|--------|----------|--------|-------|
+| GET | `/api/portal/requests?status&search&page&size` | ADMIN, ENGINEER, VIEWER | Paginated with linked ticket join |
+| PATCH | `/api/portal/requests/:id` | ADMIN, ENGINEER | `{status?, priority?, linked_ticket_id?}` |
+
+### Public endpoints (no authentication, mounted before `authenticate`)
+| Method | Endpoint | Notes |
+|--------|----------|-------|
+| GET | `/api/public/status` | Overall status, published components (`status_page_enabled` servers), public active incidents (`is_public`), upcoming public maintenance. Never returns metrics, thresholds, hostnames or emails. |
+| POST | `/api/public/portal/requests` | `{name, email, subject, description, category?, priority?}` → `201 {reference, status, created_at}` |
+| GET | `/api/public/portal/requests/:reference?email=` | Track a request; generic 404 when reference/email do not match |
+
+### Visibility controls on existing endpoints
+- `PATCH /api/servers/:id` accepts `status_page_enabled` (ADMIN).
+- `PATCH /api/incidents/:id` accepts `is_public` (ADMIN/ENGINEER).
+
 ## Socket.IO contract
 
 Connect: `io(API_URL, { auth: { token: <access_token> }, transports: ['websocket'] })`.

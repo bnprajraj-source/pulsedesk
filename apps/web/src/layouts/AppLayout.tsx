@@ -5,10 +5,17 @@ import {
   Activity,
   BarChart3,
   Bell,
+  BookOpen,
+  Boxes,
+  CalendarClock,
   ChevronDown,
   ClipboardList,
   Gauge,
+  GitPullRequest,
+  Globe,
+  Inbox,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Menu,
   Network,
@@ -43,15 +50,20 @@ interface NavItem {
   icon: LucideIcon;
   end?: boolean;
   roles?: UserRole[];
+  /** Rendered as a plain link opening in a new tab (public pages). */
+  external?: boolean;
 }
 
 const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
-  { title: "Overview", items: [{ to: "/", label: "Dashboard", icon: LayoutDashboard, end: true }] },
+  { title: "Overview", items: [{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, end: true }] },
   {
     title: "Service desk",
     items: [
       { to: "/tickets", label: "Tickets", icon: Ticket },
       { to: "/incidents", label: "Incidents", icon: Siren, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
+      { to: "/changes", label: "Change management", icon: GitPullRequest },
+      { to: "/knowledge", label: "Knowledge base", icon: BookOpen },
+      { to: "/portal-requests", label: "Portal requests", icon: Inbox, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
     ],
   },
   {
@@ -62,7 +74,24 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
       { to: "/analytics", label: "Analytics", icon: BarChart3, roles: ["ADMIN", "ENGINEER", "VIEWER"] },
     ],
   },
-  { title: "Administration", items: [{ to: "/admin", label: "Admin console", icon: Users, roles: ["ADMIN"] }] },
+  {
+    title: "Resources",
+    items: [{ to: "/assets", label: "Asset inventory", icon: Boxes, roles: ["ADMIN", "ENGINEER", "VIEWER"] }],
+  },
+  {
+    title: "Administration",
+    items: [
+      { to: "/admin", label: "Admin console", icon: Users, roles: ["ADMIN"] },
+      { to: "/maintenance", label: "Maintenance windows", icon: CalendarClock, roles: ["ADMIN"] },
+    ],
+  },
+  {
+    title: "Public pages",
+    items: [
+      { to: "/status", label: "Status page", icon: Globe, external: true },
+      { to: "/portal", label: "Help portal", icon: LifeBuoy, external: true },
+    ],
+  },
   { title: "Account", items: [
     { to: "/notifications", label: "Notifications", icon: ClipboardList },
     { to: "/profile", label: "Profile", icon: UserIcon },
@@ -77,7 +106,7 @@ function visibleSections(role: UserRole | null) {
 }
 
 const TITLES: Array<[RegExp, string]> = [
-  [/^\/$/, "Dashboard"],
+  [/^\/dashboard$/, "Dashboard"],
   [/^\/tickets\/[^/]+$/, "Ticket detail"],
   [/^\/tickets$/, "Tickets"],
   [/^\/monitoring$/, "Monitoring"],
@@ -86,6 +115,11 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/incidents$/, "Incidents"],
   [/^\/analytics$/, "Analytics"],
   [/^\/admin$/, "Admin console"],
+  [/^\/knowledge$/, "Knowledge base"],
+  [/^\/assets$/, "Asset inventory"],
+  [/^\/changes$/, "Change management"],
+  [/^\/portal-requests$/, "Portal requests"],
+  [/^\/maintenance$/, "Maintenance windows"],
   [/^\/notifications$/, "Notifications"],
   [/^\/profile$/, "Profile"],
 ];
@@ -226,7 +260,7 @@ export default function AppLayout() {
 
   const sidebarInner = (
     <>
-      <Link to="/" className="flex items-center gap-2.5 px-4 py-4">
+      <Link to="/dashboard" className="flex items-center gap-2.5 px-4 py-4">
         <span className="logo-mark h-9 w-9 rounded-xl">
           <Activity size={19} />
         </span>
@@ -238,23 +272,36 @@ export default function AppLayout() {
           <div key={section.title}>
             <p className="caps mb-1.5 px-2">{section.title}</p>
             <div className="space-y-0.5">
-              {section.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all ${
-                      isActive
-                        ? "bg-accent/15 font-semibold text-accent shadow-[inset_0_0_0_1px_rgb(var(--accent)/0.3)]"
-                        : "text-muted hover:bg-accent/8 hover:text-ink"
-                    }`
-                  }
-                >
-                  <item.icon size={16} />
-                  {item.label}
-                </NavLink>
-              ))}
+              {section.items.map((item) =>
+                item.external ? (
+                  <a
+                    key={item.to}
+                    href={item.to}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted transition-all hover:bg-accent/8 hover:text-ink"
+                  >
+                    <item.icon size={16} />
+                    {item.label}
+                  </a>
+                ) : (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all ${
+                        isActive
+                          ? "bg-accent/15 font-semibold text-accent shadow-[inset_0_0_0_1px_rgb(var(--accent)/0.3)]"
+                          : "text-muted hover:bg-accent/8 hover:text-ink"
+                      }`
+                    }
+                  >
+                    <item.icon size={16} />
+                    {item.label}
+                  </NavLink>
+                ),
+              )}
             </div>
           </div>
         ))}

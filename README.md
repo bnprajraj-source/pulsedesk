@@ -42,6 +42,24 @@ built as a production-shaped TypeScript monorepo for a BTech final-year capstone
   per-ticket history from the audit trail
 - Role-based access: **ADMIN · ENGINEER · EMPLOYEE · VIEWER** with server-side
   enforcement at three layers (Express gates → ownership checks → PostgreSQL RLS)
+- **Change management**: raise Standard / Normal / Emergency change requests with
+  risk levels, implementation & rollback plans, scheduled windows, an explicit
+  CAB approval/rejection decision (ADMIN only), guarded workflow transitions
+  (Draft → Pending Approval → Approved → Scheduled → Implementing → Completed /
+  Failed / Backed Out / Cancelled), notifications and audit history
+- **Knowledge base**: searchable, categorised, taggable articles with draft /
+  published states, view counts, helpfulness voting, and role-scoped visibility
+  (employees only see published articles)
+- **Asset inventory**: track hardware and software licences with asset tags,
+  lifecycle status, assignee, location, purchase cost, warranty expiry warnings
+  and inventory statistics
+- **Public status page** (`/status`): unauthenticated page showing only
+  explicitly published components (servers toggled "show on status page"),
+  incidents published by staff, and public maintenance windows — no metrics,
+  thresholds, hostnames or emails are ever exposed
+- **Customer help portal** (`/portal`): unauthenticated self-service request
+  submission with a tracking reference + email lookup, plus a staff triage queue
+  (`/portal-requests`) for status/priority updates and ticket linking
 
 **Infrastructure monitoring**
 - Real metric collection from the host running the API via `systeminformation`
@@ -132,7 +150,7 @@ cp .env.example .env
 
 # 3. database (local stack + migrations + demo seed)
 supabase start
-supabase db reset
+supabase db reset   # applies migrations up to 202612250001_portal_kb_assets_changes.sql
 
 # 4. run (three terminals)
 npm run dev:server     # API  → http://localhost:4000/health
@@ -220,11 +238,15 @@ A ready-to-use CI workflow snippet (typecheck + tests) is in
 ## Implementation status
 
 PulseDesk currently provides the service-desk, monitoring, alerting, analytics,
-and mobile foundations described above. This is not yet the complete enterprise
-platform: organization isolation, individually authenticated installable Linux
-agents, richer incident workflows, AI, asset/service catalog, and public status
-pages remain planned work. See the [audited upgrade roadmap](docs/upgrade-roadmap.md)
-for current gaps, priorities, and phased acceptance criteria.
+and mobile foundations described above, plus change management, the knowledge
+base, asset inventory, maintenance windows, the customer help portal, and the
+public status page. This is not yet the complete enterprise platform:
+organization isolation, individually authenticated installable Linux agents,
+richer incident workflows (attachments, resolution verification), external
+notification delivery, FinOps/security event ingestion, and AI-assisted
+investigation remain planned work. See the
+[audited upgrade roadmap](docs/upgrade-roadmap.md) for current gaps, priorities,
+and phased acceptance criteria.
 
 ## License
 

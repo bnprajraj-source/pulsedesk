@@ -14,7 +14,7 @@ export default function NotFound() {
           The page you're looking for doesn't exist, was moved, or you don't have permission to view it.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <Link to="/" className="btn inline-block">
+          <Link to="/dashboard" className="btn inline-block">
             Back to dashboard
           </Link>
           <Link to="/tickets" className="btn-ghost inline-block">

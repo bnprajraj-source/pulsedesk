@@ -146,16 +146,20 @@ export default function ResetPassword() {
 
 function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg px-4 py-10">
-      <div className="w-full max-w-md">
+    <div className="hero-scene relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10 text-white">
+      <div className="stars" aria-hidden="true" />
+      <div className="stars stars-2" aria-hidden="true" />
+      <div className="planet hidden sm:block" aria-hidden="true" style={{ width: 340, height: 340, right: -110, top: -120 }} />
+      <div className="orb hidden sm:block" aria-hidden="true" style={{ width: 64, height: 64, left: "8%", bottom: "14%", animationDelay: "1.8s" }} />
+      <div className="relative z-10 w-full max-w-md">
         <div className="mb-6 flex items-center gap-2.5">
           <span className="logo-mark h-9 w-9 rounded-xl">
             <Activity size={18} />
           </span>
           <span className="font-display text-[15px] font-bold tracking-tight">PulseDesk</span>
         </div>
-        <div className="card p-6">
-          <h1 className="mb-4 text-xl font-semibold tracking-tight">{title}</h1>
+        <div className="glass rounded-3xl p-6">
+          <h1 className="mb-4 font-display text-xl font-bold tracking-tight text-ink">{title}</h1>
           {children}
         </div>
       </div>
