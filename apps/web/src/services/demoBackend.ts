@@ -26,6 +26,8 @@ import type {
   UserRole,
 } from "@pulsedesk/shared/types";
 import { TICKET_STATUSES } from "@pulsedesk/shared/constants";
+import type { PlatformContext } from "@pulsedesk/shared/platform/model";
+import { handleDemoPlatform } from "./demoPlatform";
 
 // ---------------------------------------------------------------------------
 // Demo identity (persisted so a reload keeps the chosen demo role)
@@ -643,6 +645,102 @@ function requireStaffRole(me: Profile): void {
   }
 }
 
+// --- AI-native platform bridge ------------------------------------------------
+// Builds the live operational context from the demo dataset and lets Copilot
+// raise real demo tickets using the same rules as POST /api/tickets.
+
+function createDemoPlatformTicket(input: {
+  title: string;
+  description: string;
+  priority: TicketPriority;
+  category: string;
+}): { id: string; number: number; title: string } {
+  const actor = currentProfile();
+  const nextNumber = Math.max(...tickets.map((t) => t.number)) + 1;
+  const nowIso = new Date().toISOString();
+  const row: DemoTicketRow = {
+    id: `t-${nextNumber}`,
+    number: nextNumber,
+    title: input.title,
+    description: input.description,
+    category: input.category,
+    priority: input.priority,
+    status: "Open",
+    requester_id: actor.id,
+    assignee_id: null,
+    archived_at: null,
+    sla_policy_id: `sla-${input.priority.toLowerCase()}`,
+    due_at: dueFor(input.priority),
+    resolved_at: null,
+    created_at: nowIso,
+    updated_at: nowIso,
+    createdAgo: 0,
+    updatedAgo: 0,
+  };
+  tickets.unshift(row);
+  notifications.unshift({
+    id: `n-${Date.now()}`,
+    recipient_id: actor.id,
+    title: `Ticket #${nextNumber} created by Copilot`,
+    body: input.title,
+    link: `/tickets/${row.id}`,
+    is_read: false,
+    created_at: nowIso,
+  });
+  logAudit("ticket.create", "ticket", row.id, { number: nextNumber, priority: input.priority, source: "copilot" });
+  return { id: row.id, number: row.number, title: row.title };
+}
+
+function buildDemoPlatformContext(): Omit<PlatformContext, "user"> {
+  return {
+    organizationName: "PulseDesk Demo Workspace",
+    servers: servers.map((s) => ({
+      id: s.id,
+      name: s.name,
+      environment: s.environment,
+      cpu_percent: s.latest_metric?.cpu_percent,
+      memory_percent: s.latest_metric?.memory_percent,
+      disk_percent: s.latest_metric?.disk_percent,
+    })),
+    alerts: alerts.map((a) => ({
+      id: a.id,
+      message: a.message,
+      severity: a.severity,
+      status: a.status,
+      source: a.source ?? "demo",
+      at: a.opened_at,
+      server_id: a.server_id,
+    })),
+    tickets: tickets
+      .filter((t) => !t.archived_at)
+      .map((t) => ({
+        id: t.id,
+        number: t.number,
+        title: t.title,
+        priority: t.priority,
+        status: t.status,
+        due_at: t.due_at,
+        created_at: t.created_at,
+        description: t.description,
+        category: t.category,
+        requester_name: profileById(t.requester_id)?.full_name ?? null,
+        assignee_name: profileById(t.assignee_id)?.full_name ?? null,
+        assignee_id: t.assignee_id,
+      })),
+    incidents: incidents.map((i) => ({
+      id: i.id,
+      title: i.title,
+      status: i.status,
+      severity: i.priority,
+      created_at: i.created_at,
+      description: i.description,
+      root_cause: i.root_cause,
+      server_id: i.server_id,
+    })),
+    createTicket: createDemoPlatformTicket,
+  };
+}
+
 async function route(method: string, url: string, body: unknown): Promise<unknown> {
   const { path, params } = parseQuery(url);
   const me = currentProfile();
@@ -1193,6 +1291,23 @@ async function route(method: string, url: string, body: unknown): Promise<unknow
     if (entityType) rows = rows.filter((l) => l.entity_type === entityType);
     rows.sort((a, bRow) => new Date(bRow.created_at).getTime() - new Date(a.created_at).getTime());
     return paginate(rows, params);
+  }
+
+  // ------------------------------------------------- AI-native platform modules
+  const platformResult = await handleDemoPlatform(
+    method,
+    path,
+    params,
+    b,
+    { id: me.id, name: me.full_name, email: me.email, role: me.role },
+    buildDemoPlatformContext(),
+  );
+  if (platformResult) {
+    if (platformResult.status >= 400) {
+      const errorBody = platformResult.body as { error?: string } | null;
+      throw new DemoApiError(platformResult.status, errorBody?.error ?? "Request failed");
+    }
+    return platformResult.status === 204 ? null : platformResult.body;
   }
 
   throw new DemoApiError(404, `Demo mode: no handler for ${method} ${path}`);

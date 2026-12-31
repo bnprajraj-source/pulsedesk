@@ -20,7 +20,7 @@ import { shortDay } from "../../utils/format";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Recharts data arrays are intentionally loose — rows are assembled per chart.
 
-export const CHART_COLORS = ["#8b5cf6", "#e879f9", "#60a5fa", "#34d399", "#fbbf24", "#f87171", "#94a3b8"];
+export const CHART_COLORS = ["#8B5CF6", "#22D3EE", "#34D399", "#FBBF24", "#F87171", "#60A5FA", "#64748B"];
 
 export interface ChartSeries {
   key: string;
@@ -43,14 +43,15 @@ function useChartTheme() {
       contentStyle: {
         backgroundColor: colors.surface,
         border: `1px solid ${colors.line}`,
-        borderRadius: 8,
+        borderRadius: 12,
         fontSize: 12,
         color: colors.ink,
-        boxShadow: "0 6px 16px rgba(0,0,0,0.12)",
+        boxShadow: "0 18px 44px -12px rgba(2,6,23,0.45)",
+        padding: "8px 12px",
       },
-      labelStyle: { color: colors.muted, fontSize: 11 },
-      itemStyle: { color: colors.ink },
-      cursor: { fill: colors.line, fillOpacity: 0.35 },
+      labelStyle: { color: colors.muted, fontSize: 11, marginBottom: 4 },
+      itemStyle: { color: colors.ink, padding: "1px 0" },
+      cursor: { fill: colors.line, fillOpacity: 0.3 },
     },
   };
 }

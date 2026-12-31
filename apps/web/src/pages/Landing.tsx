@@ -196,7 +196,7 @@ export default function Landing() {
       <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-12 px-6 pb-20 pt-6 lg:grid-cols-[1.05fr_.95fr] lg:gap-14 lg:pt-10">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.16em] text-violet-100 backdrop-blur-md">
-            <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-400" style={{ boxShadow: "0 0 8px rgb(232 121 249 / 0.95)" }} />
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" style={{ boxShadow: "0 0 8px rgb(34 211 238 / 0.9)" }} />
             Shape the future of ops
           </div>
 
@@ -204,7 +204,7 @@ export default function Landing() {
             Built for the
             <span
               className="block bg-clip-text text-transparent"
-              style={{ backgroundImage: "linear-gradient(100deg, #f5d0fe 0%, #e879f9 45%, #a78bfa 100%)" }}
+              style={{ backgroundImage: "linear-gradient(100deg, #ede9fe 0%, #a78bfa 45%, #38bdf8 100%)" }}
             >
               Next Generation
             </span>
@@ -245,7 +245,7 @@ export default function Landing() {
       {/* ------------------------------------------------------- features */}
       <section id="features" className="relative z-10 mx-auto w-full max-w-6xl px-6 pb-6">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-fuchsia-300">Everything one console</p>
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-violet-300">Everything one console</p>
           <h2 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">
             Service desk <span className="text-violet-300">meets</span> observability
           </h2>
@@ -257,7 +257,7 @@ export default function Landing() {
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f) => (
-            <div key={f.title} className="group rounded-2xl border border-white/12 bg-white/6 p-5 backdrop-blur-xl transition-all hover:-translate-y-1 hover:border-fuchsia-300/40 hover:bg-white/9">
+            <div key={f.title} className="group rounded-2xl border border-white/12 bg-white/6 p-5 backdrop-blur-xl transition-all hover:-translate-y-1 hover:border-violet-400/40 hover:bg-white/9">
               <span className="logo-mark h-10 w-10 rounded-xl">
                 <f.icon size={18} />
               </span>
@@ -273,11 +273,11 @@ export default function Landing() {
         <div className="rounded-3xl border border-white/12 bg-white/6 p-6 backdrop-blur-xl sm:p-9">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-fuchsia-300">The loop</p>
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-violet-300">The loop</p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl">From signal to resolution</h2>
             </div>
             <span className="chip px-3 py-1.5 text-[11.5px]">
-              <Zap size={13} className="text-fuchsia-300" />
+              <Zap size={13} className="text-violet-300" />
               End-to-end in realtime
             </span>
           </div>
@@ -287,7 +287,7 @@ export default function Landing() {
                 <span
                   className="font-display text-4xl font-extrabold"
                   style={{
-                    backgroundImage: "linear-gradient(100deg, #e879f9 0%, #a78bfa 100%)",
+                    backgroundImage: "linear-gradient(100deg, #8b5cf6 0%, #22d3ee 100%)",
                     WebkitBackgroundClip: "text",
                     backgroundClip: "text",
                     color: "transparent",
@@ -316,7 +316,7 @@ export default function Landing() {
               <p
                 className="font-display text-3xl font-extrabold"
                 style={{
-                  backgroundImage: "linear-gradient(100deg, #f5d0fe 0%, #e879f9 55%, #a78bfa 100%)",
+                  backgroundImage: "linear-gradient(100deg, #ede9fe 0%, #a78bfa 55%, #38bdf8 100%)",
                   WebkitBackgroundClip: "text",
                   backgroundClip: "text",
                   color: "transparent",
@@ -340,7 +340,7 @@ export default function Landing() {
             boxShadow: "0 30px 80px rgb(4 0 16 / 0.5)",
           }}
         >
-          <ShieldCheck size={26} className="mx-auto text-fuchsia-300" />
+          <ShieldCheck size={26} className="mx-auto text-violet-300" />
           <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
             Ready to run ops at <span className="text-violet-300">lightspeed</span>?
           </h2>

@@ -1,8 +1,9 @@
-import type { Alert, AlertType, Server, ServerMetric, TicketPriority } from "@pulsedesk/shared/types";
+import type { Alert, AlertType, Server, ServerMetric, TicketPriority, AlertAssignment, UserRole } from "@pulsedesk/shared/types";
 import { requireAdmin } from "../lib/supabase";
 import { emitToStaff } from "../sockets";
 import { logAudit } from "./audit.service";
 import { notify, notifyRoles } from "./notification.service";
+import { env } from "../config/env";
 
 export interface MetricSnapshot {
   cpu_percent: number;
@@ -74,8 +75,9 @@ export function detectBreaches(server: Server, m: MetricSnapshot): Breach[] {
   return breaches;
 }
 
-async function openAlertIfNeeded(server: Server, breach: Breach): Promise<Alert | null> {
+async function openAlertIfNeeded(server: Server, breach: Breach, source: MetricSnapshot["source"], organizationId?: string): Promise<Alert | null> {
   const db = requireAdmin();
+  const orgId = organizationId ?? server.organization_id;
   const { data, error } = await db.rpc("raise_correlated_alert", {
     p_server_id: server.id,
     p_server_name: server.name,
@@ -83,6 +85,7 @@ async function openAlertIfNeeded(server: Server, breach: Breach): Promise<Alert 
     p_severity: breach.severity,
     p_message: breach.message,
     p_correlation_window_seconds: 600,
+    p_source: source,
   });
 
   if (error) {
@@ -159,7 +162,7 @@ export async function evaluateAgentHeartbeat(server: Server, lastSeenAt: string)
     type: "SERVER_DOWN",
     severity: "Critical",
     message: `Monitoring agent heartbeat expired for ${server.name}; last seen ${ageSeconds}s ago`,
-  });
+  }, "agent");
 }
 
 /**
@@ -170,13 +173,14 @@ export async function evaluateAgentHeartbeat(server: Server, lastSeenAt: string)
 export async function evaluateServerMetrics(
   server: Server,
   snapshot: MetricSnapshot,
+  organizationId?: string,
 ): Promise<Alert[]> {
   const db = requireAdmin();
   const breaches = detectBreaches(server, snapshot);
   const raised: Alert[] = [];
 
   for (const breach of breaches) {
-    const alert = await openAlertIfNeeded(server, breach);
+    const alert = await openAlertIfNeeded(server, breach, snapshot.source, organizationId);
     if (alert) raised.push(alert);
   }
 
@@ -215,11 +219,13 @@ export async function evaluateServerMetrics(
 export async function recordMetric(
   server: Server,
   metric: Omit<ServerMetric, "id" | "collected_at" | "server_id">,
+  organizationId?: string,
 ): Promise<ServerMetric | null> {
   const db = requireAdmin();
+  const orgId = organizationId ?? server.organization_id;
   const { data, error } = await db
     .from("server_metrics")
-    .insert({ ...metric, server_id: server.id })
+    .insert({ ...metric, server_id: server.id, organization_id: orgId })
     .select("*")
     .single();
 
@@ -237,7 +243,7 @@ export async function recordMetric(
     is_available: saved.is_available,
     api_response_time_ms: saved.api_response_time_ms,
     source: saved.source,
-  });
+  }, orgId);
   return saved;
 }
 
@@ -256,4 +262,85 @@ export async function resolveAlert(alertId: string, actorId: string): Promise<Al
   emitToStaff("alert:updated", data);
   await logAudit({ actorId, action: "alert.resolve", entityType: "alert", entityId: alertId });
   return data as Alert;
+}
+
+/** Assign an alert to a user/engineer. */
+export async function assignAlert(alertId: string, userId: string, role: UserRole): Promise<Alert | null> {
+  const db = requireAdmin();
+  const { data, error } = await db
+    .from("alert_assignments")
+    .upsert(
+      {
+        alert_id: alertId,
+        user_id: userId,
+        role,
+        assigned_at: new Date().toISOString(),
+        acknowledged_at: null,
+        acknowledged: false,
+        created_at: new Date().toISOString(),
+      },
+      { onConflict: "alert_id,user_id" }
+    )
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[alerts] assignment failed:", error.message);
+    throw new Error(`Alert assignment failed: ${error.message}`);
+  }
+
+  // Emit real-time assignment event
+  emitToStaff("alert:assigned", {
+    id: data.id,
+    alertId: data.alert_id,
+    userId: data.user_id,
+    role: data.role,
+    assignedAt: data.assigned_at,
+  });
+
+  // Re-fetch the alert with assignment data
+  const { data: alert } = await db
+    .from("alerts")
+    .select("*, assigned_alert:alert_assignments(*)")
+    .eq("id", alertId)
+    .single();
+
+  if (!alert) return null;
+  emitToStaff("alert:updated", alert);
+  return alert as Alert;
+}
+
+/** Acknowledge an assigned alert. */
+export async function acknowledgeAlert(alertId: string, actorId: string): Promise<Alert | null> {
+  const db = requireAdmin();
+  const { data, error } = await db
+    .from("alert_assignments")
+    .update({ acknowledged_at: new Date().toISOString(), acknowledged: true })
+    .eq("alert_id", alertId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[alerts] acknowledgment failed:", error.message);
+    throw new Error(`Alert acknowledgment failed: ${error.message}`);
+  }
+
+  // Emit real-time acknowledgment event
+  emitToStaff("alert:acknowledged", {
+    id: data.id,
+    alertId: data.alert_id,
+    userId: data.user_id,
+    acknowledgedAt: data.acknowledged_at,
+  });
+
+  // Re-fetch the alert with updated assignment
+  const { data: alert } = await db
+    .from("alerts")
+    .select("*, assigned_alert:alert_assignments(*)")
+    .eq("id", alertId)
+    .single();
+
+  if (!alert) return null;
+  emitToStaff("alert:updated", alert);
+  return alert as Alert;
 }

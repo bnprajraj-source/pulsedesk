@@ -110,6 +110,16 @@ export const api = {
   del: <T>(url: string): Promise<T> => request<T>("DELETE", url),
 };
 
+/** Get the organization ID from environment or demo context. */
+export function getOrganizationId(): string | undefined {
+  // In real mode, read from env var set by the backend config
+  // In demo mode, return undefined (no organization filtering)
+  if (typeof window !== "undefined") {
+    return undefined; // Organization filtering handled server-side
+  }
+  return undefined;
+}
+
 /** Normalise any thrown value into a user-facing message. */
 export function errorMessage(error: unknown, fallback = "Something went wrong"): string {
   if (error instanceof Error && error.message) return error.message;

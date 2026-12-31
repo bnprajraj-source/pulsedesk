@@ -15,6 +15,10 @@ import changeRoutes from "./change.routes";
 import portalRoutes from "./portal.routes";
 import maintenanceRoutes from "./maintenance.routes";
 import publicRoutes from "./public.routes";
+import githubRoutes from "./github.routes";
+import emailRoutes from "./email.routes";
+import slackRoutes from "./slack.routes";
+import platformMiddleware from "./platform.routes";
 import { authenticate } from "../middleware/auth";
 
 /**
@@ -30,6 +34,10 @@ api.use("/agents", agentRoutes);
 api.use("/public", publicRoutes);
 
 api.use(authenticate);
+// Admin-only integrations (mounted after auth so requireRole can run).
+api.use("/github", githubRoutes);
+api.use("/slack", slackRoutes);
+api.use("/email", emailRoutes);
 api.use("/", profileRoutes);
 api.use("/tickets", ticketRoutes);
 api.use("/servers", serverRoutes);
@@ -44,5 +52,8 @@ api.use("/assets", assetRoutes);
 api.use("/changes", changeRoutes);
 api.use("/portal", portalRoutes);
 api.use("/maintenance-windows", maintenanceRoutes);
+// AI-native platform modules (see shared/platform/router.ts). Mounted last so
+// existing routes win; unmatched requests fall through to the shared handler.
+api.use(platformMiddleware);
 
 export default api;

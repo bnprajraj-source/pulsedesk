@@ -43,15 +43,16 @@ interface ThresholdForm {
 }
 
 export default function Monitoring() {
-  const { role } = useAuth();
+  const { role, isDemo, organization_id } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const canAct = role === "ADMIN" || role === "ENGINEER";
   const isAdmin = role === "ADMIN";
+  const orgId = organization_id ?? undefined;
 
-  const serversState = useApi<Server[]>(() => api.get<Server[]>("/api/servers"), []);
-  const alertsState = useApi<Alert[]>(() => api.get<Alert[]>("/api/alerts", { limit: 50 }), []);
-  const infraState = useApi<InfrastructureRow[]>(() => api.get<InfrastructureRow[]>("/api/analytics/infrastructure"), []);
+  const serversState = useApi<Server[]>(() => api.get<Server[]>("/api/servers", { organization_id: orgId }), []);
+  const alertsState = useApi<Alert[]>(() => api.get<Alert[]>("/api/alerts", { limit: 50, organization_id: orgId }), []);
+  const infraState = useApi<InfrastructureRow[]>(() => api.get<InfrastructureRow[]>("/api/analytics/infrastructure", { organization_id: orgId }), []);
 
   const [detailServer, setDetailServer] = useState<Server | null>(null);
   const [range, setRange] = useState<MetricRangeKey>("6h");
@@ -116,14 +117,18 @@ export default function Monitoring() {
   const uptimeById = new Map((infraState.data ?? []).map((row) => [row.server_id, row.uptime_percent]));
   const openAlerts = (alertsState.data ?? []).filter((a) => a.status === "Open" || a.status === "Escalated");
 
+  const demoMode = isDemo;
+
   return (
     <div>
       <PageHeader
         title="Monitoring"
         subtitle={
-          serversState.data
-            ? `${servers.length} server${servers.length === 1 ? "" : "s"} monitored · ${openAlerts.length} open alert${openAlerts.length === 1 ? "" : "s"}`
-            : "Live infrastructure health"
+          demoMode
+            ? "Demo mode — showing sample infrastructure data"
+            : orgId
+              ? `${servers.length} server${servers.length === 1 ? "" : "s"} monitored (Organization: ${orgId.substring(0, 8)}...) · ${openAlerts.length} open alert${openAlerts.length === 1 ? "" : "s"}`
+              : `${servers.length} server${servers.length === 1 ? "" : "s"} monitored · ${openAlerts.length} open alert${openAlerts.length === 1 ? "" : "s"}`
         }
         actions={
           <button type="button" className="btn-ghost" onClick={() => { serversState.reload(); alertsState.reload(); infraState.reload(); }}>
@@ -131,6 +136,15 @@ export default function Monitoring() {
           </button>
         }
       />
+
+      {demoMode && (
+        <div className="alert alert-info mb-4">
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mb-2 text-warning" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a.5.5 0 0 1 .5.865l.5 1a.5.5 0 0 1-.13.801l-.75.66a.5.5 0 0 1-.66-.25l.66-.75a.5.5 0 0 1 .25-.13l1 .5a.5.5 0 0 1-.865.5l-1 .5a.5.5 0 1 1-.5-.865l-.75-.66a.5.5 0 0 1-.25-.66l-.66.75a.5.5 0 0 1 .13-.801l.5-1a.5.5 0 0 1 .865-.5Zm.746 6.864L11.34 9.5l-.75-.66a.5.5 0 0 1-.25-.66l.66-.75a.5.5 0 0 1 .13-.801l-.5-1a.5.5 0 1 1 .5-.865l.75.66a.5.5 0 0 1 .25.66l-.66.75a.5.5 0 0 1-.13.801l.5 1Zm-4.5 8.5a.5.5 0 0 1 .5-.865l.5-1a.5.5 0 0 1 .13-.801l-.75-.66a.5.5 0 0 1-.66-.25l.66-.75a.5.5 0 0 1 .25-.13l.5 1a.5.5 0 0 1-.865.5l-.5-1a.5.5 0 1 1-.5-.865l-.75.66a.5.5 0 0 1 .25-.66l.66-.75a.5.5 0 0 1 .13.801l.5 1Z"/>
+          </svg>
+          <span>This is demo mode — metrics are simulated. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for real infrastructure monitoring.</span>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">

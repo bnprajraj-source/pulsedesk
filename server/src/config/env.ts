@@ -16,6 +16,65 @@ function bool(value: string | undefined, fallback: boolean): boolean {
   return value !== "false" && value !== "0";
 }
 
+/** Hash an agent secret using pbkdf2 for storage. */
+export async function hashSecret(plain: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(plain),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const derived = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt,
+      iterations: 100000,
+      hash: "SHA-256",
+    },
+    key,
+    128,
+  );
+  const hexSalt = Array.from(salt)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  const hexDerived = Array.from(new Uint8Array(derived))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `${hexSalt}:${hexDerived}`;
+}
+
+/** Verify a plain agent secret against a stored hash. */
+export async function verifySecret(plain: string, storedHash: string): Promise<boolean> {
+  const [hexSalt, hexStored] = storedHash.split(":");
+  if (!hexSalt || !hexStored) return false;
+  const salt = new Uint8Array(hexSalt.match(/.{2}/g)!.map((h) => parseInt(h, 16)));
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(plain),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const derived = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt,
+      iterations: 100000,
+      hash: "SHA-256",
+    },
+    key,
+    128,
+  );
+  const hexDerived = Array.from(new Uint8Array(derived))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return hexDerived === hexStored;
+}
+
 /** Centralised, typed access to process environment. */
 export const env = {
   supabaseUrl: process.env.SUPABASE_URL,
@@ -27,6 +86,7 @@ export const env = {
     .map((origin) => origin.trim())
     .filter(Boolean),
   agentSecret: process.env.MONITORING_AGENT_SECRET,
+  agentSecretHash: process.env.MONITORING_AGENT_SECRET_HASH,
   enableLocalCollector: bool(process.env.ENABLE_LOCAL_COLLECTOR, true),
   enableProbes: bool(process.env.ENABLE_PROBES, true),
   probeIntervalSeconds: Math.max(10, num(process.env.PROBE_INTERVAL_SECONDS, 60)),
@@ -37,6 +97,7 @@ export const env = {
   agentServerName: process.env.AGENT_SERVER_NAME ?? "pulse-local",
   alertEscalationMinutes: Math.max(1, num(process.env.ALERT_ESCALATION_MINUTES, 10)),
   metricRetentionHours: Math.max(1, num(process.env.METRIC_RETENTION_HOURS, 168)),
+  organizationId: process.env.ORGANIZATION_ID,
   get isDatabaseConfigured(): boolean {
     return Boolean(this.supabaseUrl && this.serviceRoleKey);
   },

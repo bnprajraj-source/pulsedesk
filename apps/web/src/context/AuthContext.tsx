@@ -10,6 +10,7 @@ interface AuthValue {
   session: Session | null;
   profile: Profile | null;
   role: UserRole | null;
+  organization_id: string | null;
   loading: boolean;
   isDemo: boolean;
   signIn: (email: string, password: string) => Promise<void>;
@@ -27,6 +28,7 @@ const DEMO_SESSION_KEY = "pulsedesk-demo-session";
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [organization_id, setOrganizationId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const isDemo = supabase === null && DEMO_MODE_ENABLED;
@@ -61,6 +63,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null);
     }
   }, []);
+
+  // Organization ID is derived from the profile after it's loaded
+  useEffect(() => {
+    if (profile?.organization_id) {
+      setOrganizationId(profile.organization_id);
+    }
+  }, [profile?.organization_id]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -156,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       profile,
       role: profile?.role ?? null,
+      organization_id: profile?.organization_id ?? null,
       loading,
       isDemo: supabase === null && profile !== null,
       signIn,

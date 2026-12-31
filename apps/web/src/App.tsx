@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactElement } from "react";
 import { Route, Routes } from "react-router-dom";
 import type { UserRole } from "@pulsedesk/shared/types";
 import { ThemeProvider } from "./context/ThemeContext";
@@ -28,6 +28,47 @@ const PortalRequests = lazy(() => import("./pages/portal/PortalRequests"));
 const StatusPage = lazy(() => import("./pages/StatusPage"));
 const Portal = lazy(() => import("./pages/Portal"));
 const MaintenanceWindows = lazy(() => import("./pages/maintenance/MaintenanceWindows"));
+const CommandCenter = lazy(() => import("./pages/platform/CommandCenter"));
+const Aideo = lazy(() => import("./pages/platform/Aideo"));
+const Devices = lazy(() => import("./pages/platform/Devices"));
+const Security = lazy(() => import("./pages/platform/Security"));
+const Compliance = lazy(() => import("./pages/platform/Compliance"));
+const Patching = lazy(() => import("./pages/platform/Patching"));
+const Copilot = lazy(() => import("./pages/platform/Copilot"));
+const PowerBi = lazy(() => import("./pages/platform/PowerBi"));
+const Msp = lazy(() => import("./pages/platform/Msp"));
+const Maturity = lazy(() => import("./pages/platform/Maturity"));
+const Aire = lazy(() => import("./pages/platform/Aire"));
+const AirePredictions = lazy(() => import("./pages/platform/AirePredictions"));
+const AirePlaybooks = lazy(() => import("./pages/platform/AirePlaybooks"));
+const AireLearning = lazy(() => import("./pages/platform/AireLearning"));
+const Integrations = lazy(() => import("./pages/platform/Integrations"));
+const Cost = lazy(() => import("./pages/platform/Cost"));
+const Benchmarking = lazy(() => import("./pages/platform/Benchmarking"));
+const CloudSync = lazy(() => import("./pages/platform/CloudSync"));
+const Runbooks = lazy(() => import("./pages/platform/Runbooks"));
+
+const PLATFORM_ROUTES: Array<{ path: string; element: ReactElement }> = [
+  { path: "/command-center", element: <CommandCenter /> },
+  { path: "/aideo", element: <Aideo /> },
+  { path: "/devices", element: <Devices /> },
+  { path: "/security", element: <Security /> },
+  { path: "/compliance", element: <Compliance /> },
+  { path: "/patching", element: <Patching /> },
+  { path: "/copilot", element: <Copilot /> },
+  { path: "/power-bi", element: <PowerBi /> },
+  { path: "/msp", element: <Msp /> },
+  { path: "/maturity", element: <Maturity /> },
+  { path: "/aire", element: <Aire /> },
+  { path: "/aire/predictions", element: <AirePredictions /> },
+  { path: "/aire/playbooks", element: <AirePlaybooks /> },
+  { path: "/aire/learning", element: <AireLearning /> },
+  { path: "/integrations", element: <Integrations /> },
+  { path: "/cost", element: <Cost /> },
+  { path: "/benchmarking", element: <Benchmarking /> },
+  { path: "/cloud-sync", element: <CloudSync /> },
+  { path: "/runbooks", element: <Runbooks /> },
+];
 
 /** Staff roles that may see monitoring, incidents and analytics. */
 const STAFF_ROLES: UserRole[] = ["ADMIN", "ENGINEER", "VIEWER"];
@@ -131,6 +172,13 @@ export default function App() {
                   </RequireRole>
                 }
               />
+              {PLATFORM_ROUTES.map((r) => (
+                <Route
+                  key={r.path}
+                  path={r.path}
+                  element={<RequireRole roles={STAFF_ROLES}>{r.element}</RequireRole>}
+                />
+              ))}
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="*" element={<NotFound />} />

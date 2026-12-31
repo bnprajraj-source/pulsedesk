@@ -109,3 +109,6 @@ export const ROLE_LABELS: Record<string, string> = {
   EMPLOYEE: "Employee",
   VIEWER: "Viewer",
 };
+
+// AI-native platform reference data (defense layers, integrations, frameworks, maturity questions…)
+export * from "./platform";

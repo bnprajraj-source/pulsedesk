@@ -128,7 +128,7 @@ export function MetricTrend({ server, range, onRangeChange }: MetricTrendProps) 
               xKey="t"
               height={190}
               series={[
-                { key: "cpu", name: "CPU %", color: "#3b82f6" },
+                { key: "cpu", name: "CPU %", color: "#38bdf8" },
                 { key: "cpuLine", name: `Threshold ${server.cpu_threshold}%`, color: "#ef4444", dashed: true },
               ]}
             />
@@ -139,7 +139,7 @@ export function MetricTrend({ server, range, onRangeChange }: MetricTrendProps) 
               xKey="t"
               height={190}
               series={[
-                { key: "mem", name: "Memory %", color: "#8b5cf6" },
+                { key: "mem", name: "Memory %", color: "#8B5CF6" },
                 { key: "memLine", name: `Threshold ${server.memory_threshold}%`, color: "#ef4444", dashed: true },
               ]}
             />
@@ -162,7 +162,7 @@ export function MetricTrend({ server, range, onRangeChange }: MetricTrendProps) 
               height={190}
               area
               series={[
-                { key: "api", name: "Response ms", color: "#e879f9" },
+                { key: "api", name: "Response ms", color: "#22D3EE" },
                 { key: "apiLine", name: `Threshold ${server.response_time_threshold_ms} ms`, color: "#ef4444", dashed: true },
               ]}
             />

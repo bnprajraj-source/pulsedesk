@@ -17,10 +17,10 @@ const MONITORING_ROLES = ["ADMIN", "ENGINEER", "VIEWER"] as const;
 router.get("/", requireRole(...MONITORING_ROLES), async (_req, res, next) => {
   try {
     const db = requireAdmin();
-    const { data: servers, error } = await db
-      .from("servers")
-      .select("*")
-      .order("name");
+    const orgId = env.organizationId;
+    let query = db.from("servers").select("*, organization_id").order("name");
+    if (orgId) query = query.eq("organization_id", orgId);
+    const { data: servers, error } = await query;
     if (error) throw new ApiError(500, error.message);
 
     const rows = (servers ?? []) as MonitoredServer[];
@@ -67,7 +67,9 @@ router.post("/", requireRole("ADMIN"), validate(serverCreateSchema), async (req,
   try {
     const input = validated<Record<string, unknown>>(req);
     const db = requireAdmin();
-    const { data, error } = await db.from("servers").insert(input).select("*").single();
+    const orgId = env.organizationId;
+    const insertInput = orgId ? { ...input, organization_id: orgId } : input;
+    const { data, error } = await db.from("servers").insert(insertInput).select("*").single();
     if (error) throw new ApiError(400, error.message);
     await logAudit({
       actorId: (req as AuthedRequest).user.id,

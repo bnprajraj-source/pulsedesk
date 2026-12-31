@@ -6,7 +6,8 @@ export type MetricSourceLabel = "Simulated" | "Agent sample" | "HTTP probe" | "N
 const SOURCE_META: Record<string, { label: MetricSourceLabel; className: string }> = {
   demo: { label: "Simulated", className: "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400" },
   agent: { label: "Agent sample", className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
-  probe: { label: "HTTP probe", className: "border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400" },
+  probe: { label: "HTTP probe", className: "border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-emerald-400" },
+  none: { label: "No data", className: "border-muted/40 bg-muted/10 text-muted dark:text-muted-foreground" },
 };
 
 function barColor(value: number, threshold: number): string {
@@ -15,18 +16,30 @@ function barColor(value: number, threshold: number): string {
   return "#10b981";
 }
 
+export function sourceBadgeClass(source: string | undefined): string {
+  return (source ? SOURCE_META[source]?.className : undefined) ?? SOURCE_META.none.className;
+}
+
+export function sourceBadgeLabel(source: string | undefined): string {
+  return (source ? SOURCE_META[source]?.label : undefined) ?? SOURCE_META.none.label;
+}
+
+/** Thin utilisation meter with threshold-aware colouring. */
 function UtilBar({ label, value, threshold }: { label: string; value: number | null; threshold: number }) {
-  const color = value === null ? undefined : barColor(value, threshold);
+  const hasValue = value !== null && Number.isFinite(value);
+  const width = hasValue ? Math.max(0, Math.min(100, value)) : 0;
+  const color = hasValue ? barColor(value, threshold) : "rgb(var(--line))";
   return (
     <div>
-      <div className="mb-1 flex items-baseline justify-between text-[11px]">
+      <div className="flex items-center justify-between text-[11px]">
         <span className="text-muted">{label}</span>
-        <span className="font-medium tabular-nums text-ink" title={`Threshold ${threshold}%`}>
-          {value === null ? "—" : pct(value)}
-        </span>
+        <span className="font-medium tabular-nums">{hasValue ? `${Math.round(value)}%` : "—"}</span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/15">
-        <div className="h-full rounded-full transition-[width] duration-500" style={{ width: value === null ? "0%" : `${Math.min(100, value)}%`, backgroundColor: color }} />
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line/60">
+        <div
+          className="h-full rounded-full transition-[width] duration-500"
+          style={{ width: `${width}%`, backgroundColor: color }}
+        />
       </div>
     </div>
   );

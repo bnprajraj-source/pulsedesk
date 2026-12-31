@@ -12,7 +12,7 @@ const TONE_HEX: Record<PillTone, string> = {
   indigo: "#a78bfa",
   amber: "#fbbf24",
   emerald: "#34d399",
-  gray: "#a79fd4",
+  gray: "#94a3b8",
   red: "#f87171",
 };
 

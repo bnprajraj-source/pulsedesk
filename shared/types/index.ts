@@ -26,6 +26,8 @@ export interface Profile {
   role: UserRole;
   avatar_url: string | null;
   is_active: boolean;
+  /** Tenant the profile belongs to (null for legacy / demo profiles). */
+  organization_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -48,6 +50,21 @@ export interface Ticket {
   updated_at: string;
   requester?: Pick<Profile, "id" | "full_name" | "email"> | null;
   assignee?: Pick<Profile, "id" | "full_name" | "email"> | null;
+  organization_id?: string;
+  feedback?: TicketFeedback | null;
+}
+
+export interface TicketFeedback {
+  id: string;
+  ticket_id: string;
+  requester_id: string;
+  rating: number; // 1-5 scale
+  title: string;
+  comment: string | null;
+  is_anonymous: boolean;
+  created_at: string;
+  updated_at: string;
+  requester?: Pick<Profile, "id" | "full_name" | "email"> | null;
 }
 
 export interface TicketComment {
@@ -89,6 +106,7 @@ export interface Server {
   latest_agent_metric?: ServerMetric | null;
   agent_connected?: boolean;
   agent_last_seen_at?: string | null;
+  organization_id?: string;
 }
 
 export interface TopologyNode {
@@ -120,6 +138,7 @@ export interface TopologyResponse {
 export interface ServerMetric {
   id: string;
   server_id: string;
+  organization_id?: string;
   cpu_percent: number;
   memory_percent: number;
   disk_percent: number;
@@ -141,6 +160,7 @@ export interface Incident {
   root_cause: string | null;
   resolution_notes: string | null;
   server_id: string | null;
+  organization_id?: string;
   assignee_id: string | null;
   related_ticket_id: string | null;
   is_public?: boolean;
@@ -148,12 +168,12 @@ export interface Incident {
   resolved_at: string | null;
   created_at: string;
   updated_at: string;
-  server?: Pick<Server, "id" | "name"> | null;
+  server?: Pick<Server, "id" | "name" | "organization_id"> | null;
   assignee?: Pick<Profile, "id" | "full_name"> | null;
   related_ticket?: Pick<Ticket, "id" | "number" | "title"> | null;
   alerts?: Array<
     Pick<Alert, "id" | "server_id" | "alert_type" | "severity" | "message" | "status" | "opened_at" | "resolved_at"> & {
-      server?: Pick<Server, "id" | "name"> | null;
+      server?: Pick<Server, "id" | "name" | "organization_id"> | null;
     }
   >;
 }
@@ -167,10 +187,22 @@ export interface IncidentComment {
   author?: Pick<Profile, "id" | "full_name" | "avatar_url"> | null;
 }
 
+export interface AlertAssignment {
+  id: string;
+  alert_id: string;
+  user_id: string;
+  role: UserRole;
+  assigned_at: string;
+  acknowledged_at: string | null;
+  acknowledged: boolean;
+  created_at: string;
+}
+
 export interface Alert {
   id: string;
   server_id: string | null;
   incident_id: string | null;
+  organization_id?: string;
   alert_type: AlertType | string;
   severity: TicketPriority;
   message: string;
@@ -180,13 +212,16 @@ export interface Alert {
   escalated_at: string | null;
   opened_at: string;
   resolved_at: string | null;
-  server?: Pick<Server, "id" | "name"> | null;
+  assigned_to?: AlertAssignment | null;
+  server?: Pick<Server, "id" | "name" | "organization_id"> | null;
   acknowledged_by_profile?: Pick<Profile, "id" | "full_name"> | null;
+  source?: MetricSource;
 }
 
 export interface Notification {
   id: string;
   recipient_id: string;
+  organization_id?: string;
   title: string;
   body: string | null;
   link: string | null;
@@ -202,6 +237,7 @@ export interface SlaPolicy {
   resolution_minutes: number;
   is_active: boolean;
   created_at: string;
+  organization_id?: string;
 }
 
 export interface AuditLog {
@@ -210,6 +246,7 @@ export interface AuditLog {
   action: string;
   entity_type: string;
   entity_id: string | null;
+  organization_id?: string;
   metadata: Record<string, unknown>;
   ip_address: string | null;
   created_at: string;
@@ -267,6 +304,7 @@ export interface KbArticle {
   not_helpful_count: number;
   created_at: string;
   updated_at: string;
+  organization_id?: string;
   author?: Pick<Profile, "id" | "full_name"> | null;
 }
 
@@ -287,6 +325,7 @@ export interface Asset {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  organization_id?: string;
   assignee?: Pick<Profile, "id" | "full_name" | "email"> | null;
 }
 
@@ -310,6 +349,7 @@ export interface ChangeRequest {
   implemented_at: string | null;
   created_at: string;
   updated_at: string;
+  organization_id?: string;
   requester?: Pick<Profile, "id" | "full_name" | "email"> | null;
   approver?: Pick<Profile, "id" | "full_name"> | null;
   assignee?: Pick<Profile, "id" | "full_name"> | null;
@@ -320,6 +360,7 @@ export interface MaintenanceWindow {
   title: string;
   description: string | null;
   server_id: string | null;
+  organization_id?: string;
   starts_at: string;
   ends_at: string;
   is_public: boolean;
@@ -340,6 +381,7 @@ export interface PortalRequest {
   linked_ticket_id: string | null;
   created_at: string;
   updated_at: string;
+  organization_id?: string;
   linked_ticket?: Pick<Ticket, "id" | "number" | "title" | "status"> | null;
 }
 
@@ -348,6 +390,7 @@ export interface PublicStatusComponent {
   name: string;
   environment: string;
   status: PublicComponentStatus;
+  organization_id?: string;
 }
 
 export interface PublicStatus {
@@ -361,6 +404,7 @@ export interface PublicStatus {
     priority: TicketPriority;
     started_at: string;
     resolved_at: string | null;
+    organization_id?: string;
   }>;
   upcoming_maintenance: Array<{
     id: string;
@@ -368,6 +412,7 @@ export interface PublicStatus {
     description: string | null;
     starts_at: string;
     ends_at: string;
+    organization_id?: string;
   }>;
 }
 
@@ -380,6 +425,7 @@ export interface TicketStats {
   closed: number;
   by_priority: Record<TicketPriority, number>;
   by_category: Array<{ category: string; count: number }>;
+  organization_id?: string;
 }
 
 export interface AnalyticsOverview {
@@ -388,6 +434,7 @@ export interface AnalyticsOverview {
   alerts: { total: number; open: number; critical: number };
   uptime_percent: number | null;
   sla: { compliance_percent: number | null; breached: number; within_sla: number };
+  organization_id?: string;
 }
 
 export interface EngineerPerformanceRow {
@@ -397,11 +444,13 @@ export interface EngineerPerformanceRow {
   resolved: number;
   avg_resolution_hours: number | null;
   open_critical: number;
+  organization_id?: string;
 }
 
 export interface TrendPoint {
   bucket: string;
   count: number;
+  organization_id?: string;
 }
 
 /** Server → client Socket.IO event map. Single real-time transport for operational events. */
@@ -420,3 +469,6 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   "join:dashboard": () => void;
 }
+
+// AI-native platform modules (AIDEO / AIRE / security / compliance / MSP …)
+export * from "./platform";

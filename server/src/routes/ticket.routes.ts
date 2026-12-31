@@ -4,8 +4,10 @@ import {
   attachmentCreateSchema,
   commentCreateSchema,
   ticketCreateSchema,
+  ticketFeedbackCreateSchema,
   ticketQuerySchema,
   ticketUpdateSchema,
+  TicketFeedbackCreateInput,
 } from "@pulsedesk/shared/validation";
 import { ALLOWED_ATTACHMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from "@pulsedesk/shared/constants";
 import type { Ticket } from "@pulsedesk/shared/types";
@@ -16,17 +18,19 @@ import { writeLimiter } from "../middleware/rateLimit";
 import { requireAdmin } from "../lib/supabase";
 import { logAudit } from "../services/audit.service";
 import { notify } from "../services/notification.service";
+import { env } from "../config/env";
 import {
   computeDueAt,
   getAccessibleTicket,
   publishTicketEvent,
   scopeTicketQuery,
+  submitTicketFeedback,
 } from "../services/ticket.service";
 
 const router = Router();
 
 const TICKET_SELECT =
-  "*, requester:profiles!tickets_requester_id_fkey(id,full_name,email), assignee:profiles!tickets_assignee_id_fkey(id,full_name,email)";
+  "*, requester:profiles!tickets_requester_id_fkey(id,full_name,email), assignee:profiles!tickets_assignee_id_fkey(id,full_name,email), organization_id";
 
 /** Fetch a ticket for the caller or throw 404 (avoids existence leaks). */
 async function mustAccess(req: AuthedRequest, ticketId: string): Promise<Ticket> {
@@ -53,13 +57,16 @@ router.get("/", validate(ticketQuerySchema, "query"), async (req, res, next) => 
       search?: string;
       sort: string;
       order: "asc" | "desc";
+      organization_id?: string;
     }>(req);
     const db = requireAdmin();
     const authed = req as unknown as AuthedRequest;
+    const orgId = env.organizationId ?? q.organization_id;
 
     let query = db
       .from("tickets")
       .select(TICKET_SELECT, { count: "exact" })
+      .eq("organization_id", orgId)
       .is("archived_at", null);
 
     query = scopeTicketQuery(query, authed.user.id, authed.role);
@@ -496,5 +503,71 @@ router.delete("/:id/attachments/:attachmentId", async (req, res, next) => {
     next(err);
   }
 });
+
+/** POST /api/tickets/:id/feedback — submit ticket feedback (requester only). */
+router.post(
+  "/:id/feedback",
+  writeLimiter,
+  requireRole("ADMIN", "ENGINEER", "EMPLOYEE"),
+  validate(ticketFeedbackCreateSchema),
+  async (req, res, next) => {
+    try {
+      const authed = req as unknown as AuthedRequest;
+      const input = validated<{
+        rating: number;
+        title: string;
+        comment?: string | null;
+        is_anonymous: boolean;
+      }>(req);
+
+      // Ensure ticket ID is a string
+      const ticketId = typeof req.params.id === "string" ? req.params.id : String(req.params.id);
+
+      // EMPLOYEE can only submit if they are the requester
+      if (authed.role === "EMPLOYEE") {
+        const ticket = await mustAccess(authed, ticketId);
+        if (ticket.requester_id !== authed.user.id) {
+          throw new ApiError(403, "Only the ticket requester can submit feedback");
+        }
+      }
+
+      const feedback = await submitTicketFeedback(
+        ticketId,
+        authed.user.id as string,
+        input.rating,
+        input.title,
+        input.comment ?? null,
+        input.is_anonymous,
+      );
+
+      if (!feedback) throw new ApiError(404, "Ticket not found");
+
+      res.status(201).json(feedback);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+/** GET /api/tickets/:id/feedback — get all feedback for a ticket (ADMIN/ENGINEER). */
+router.get(
+  "/:id/feedback",
+  requireRole("ADMIN", "ENGINEER", "VIEWER"),
+  async (req, res, next) => {
+    try {
+      const db = requireAdmin();
+      const { data, error } = await db
+        .from("ticket_feedback")
+        .select("*, requester:profiles(id,full_name,email)")
+        .eq("ticket_id", req.params.id)
+        .order("created_at", { ascending: false });
+
+      if (error) throw new ApiError(400, error.message);
+      res.json(data ?? []);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 export default router;

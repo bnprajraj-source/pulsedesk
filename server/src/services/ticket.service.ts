@@ -1,8 +1,9 @@
-import type { Ticket, UserRole } from "@pulsedesk/shared/types";
+import type { Ticket, UserRole, TicketFeedback } from "@pulsedesk/shared/types";
 import { requireAdmin } from "../lib/supabase";
 import { emitToRoles, emitToUser } from "../sockets";
 import { logAudit } from "./audit.service";
 import { notify } from "./notification.service";
+import { env } from "../config/env";
 
 /** Fetch a ticket and verify the caller may see it (mirrors PostgreSQL RLS). */
 export async function getAccessibleTicket(
@@ -56,6 +57,32 @@ export async function computeDueAt(
   }
 }
 
+/** Check if a ticket is approaching its SLA deadline and return breach status. */
+export function checkSlaBreach(dueAt: string | null, marginMinutes: number = 60): {
+  isBreached: boolean;
+  isExpiringSoon: boolean;
+  minutesRemaining: number | null;
+  message: string | null;
+} {
+  if (!dueAt) return { isBreached: false, isExpiringSoon: false, minutesRemaining: null, message: null };
+
+  const due = new Date(dueAt);
+  const now = new Date();
+  const totalMinutes = Math.max(0, (due.getTime() - now.getTime()) / 60_000);
+  const isBreached = totalMinutes <= 0;
+  const isExpiringSoon = totalMinutes > 0 && totalMinutes <= marginMinutes;
+
+  let message: string | null = null;
+  if (isBreached) {
+    message = "SLA breached — overdue for resolution";
+  } else if (isExpiringSoon) {
+    const minutes = Math.round(totalMinutes);
+    message = `SLA deadline approaching in ${minutes} minute${minutes !== 1 ? "s" : ""}`;
+  }
+
+  return { isBreached, isExpiringSoon, minutesRemaining: Math.round(totalMinutes), message };
+}
+
 /** Fan-out + real-time emit for a created or updated ticket. */
 export async function publishTicketEvent(
   kind: "created" | "updated",
@@ -68,6 +95,12 @@ export async function publishTicketEvent(
   if (ticket.assignee_id) emitToUser(ticket.assignee_id, event, ticket);
 
   if (kind === "created") {
+    // Check SLA breach status for the new ticket and include it in the notification
+    const dueInfo = checkSlaBreach(ticket.due_at);
+    const slaInfo = dueInfo.message
+      ? `\n${dueInfo.message}`
+      : "";
+
     const recipients: Array<{ recipientId: string }> = [];
     if (ticket.assignee_id && ticket.assignee_id !== actorId) {
       recipients.push({ recipientId: ticket.assignee_id });
@@ -87,7 +120,7 @@ export async function publishTicketEvent(
       recipients.map((r) => ({
         recipientId: r.recipientId,
         title: `New ticket #${ticket.number}: ${ticket.title}`,
-        body: `${ticket.priority} priority · ${ticket.category}`,
+        body: `${ticket.priority} priority · ${ticket.category}${slaInfo}`,
         link: `/tickets/${ticket.id}`,
       })),
     );
@@ -100,3 +133,75 @@ export async function publishTicketEvent(
     });
   }
 }
+
+/** Submit ticket feedback/rating from the requester. */
+export async function submitTicketFeedback(
+  ticketId: string,
+  requesterId: string,
+  rating: number,
+  title: string,
+  comment: string | null,
+  isAnonymous: boolean
+): Promise<TicketFeedback | null> {
+  const db = requireAdmin();
+
+  // Verify the requester owns this ticket
+  const { data: ticket, error: ticketError } = await db
+    .from("tickets")
+    .select("requester_id")
+    .eq("id", ticketId)
+    .single();
+
+  if (ticketError || !ticket) {
+    console.error("[ticket_feedback] Ticket not found:", ticketError?.message);
+    return null;
+  }
+
+  if (ticket.requester_id !== requesterId) {
+    console.error("[ticket_feedback] Requester does not own ticket");
+    return null;
+  }
+
+  const { data, error } = await db
+    .from("ticket_feedback")
+    .insert({
+      ticket_id: ticketId,
+      requester_id: requesterId,
+      rating,
+      title,
+      comment,
+      is_anonymous: isAnonymous,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[ticket_feedback] insert failed:", error.message);
+    throw new Error(`Ticket feedback submission failed: ${error.message}`);
+  }
+
+  // Emit real-time feedback event
+  emitToUser(requesterId, "ticket:feedback", data as TicketFeedback);
+
+  // Also notify admins/engineers about the feedback
+  emitToRoles(["ADMIN", "ENGINEER"], "ticket:feedback", {
+    ticketId,
+    rating,
+    title: data.title,
+    isAnonymous: data.is_anonymous,
+  });
+
+  await logAudit({
+    actorId: requesterId,
+    action: "ticket.feedback.submit",
+    entityType: "ticket",
+    entityId: ticketId,
+    metadata: { rating, is_anonymous: data.is_anonymous },
+  });
+
+  return data as TicketFeedback;
+}
+
+

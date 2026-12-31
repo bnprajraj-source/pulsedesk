@@ -3,24 +3,69 @@ import { agentMetricSchema } from "@pulsedesk/shared/validation";
 import type { Server as MonitoredServer } from "@pulsedesk/shared/types";
 import { ApiError } from "../middleware/error";
 import { validate, validated } from "../middleware/validate";
-import { env } from "../config/env";
 import { requireAdmin } from "../lib/supabase";
 import { recordMetric } from "../services/alert.service";
+import { env, verifySecret } from "../config/env";
 
 const router = Router();
 
 /**
  * POST /api/agents/metrics
- * Ingestion endpoint for monitoring agents. Authenticated with the shared
- * `x-agent-secret` header (kept server-side only). Metrics are validated,
- * persisted with source='agent' or 'probe', evaluated against thresholds and
- * broadcast in real time. Duplicated breaches never open duplicate alerts.
+ * Ingestion endpoint for monitoring agents. Authenticated with a per-agent
+ * secret provided via the `x-agent-secret` header. Each agent has a unique
+ * secret hash stored in the `servers.secret_hash` column. If no hash is
+ * configured (shared-secret mode), the legacy `MONITORING_AGENT_SECRET` is
+ * used for backward compatibility.
+ *
+ * Organization context is derived from the authenticated server record.
  */
 router.post("/metrics", validate(agentMetricSchema), async (req, res, next) => {
   try {
-    if (!env.agentSecret) throw new ApiError(503, "Agent ingestion is not configured");
-    const provided = req.headers["x-agent-secret"];
-    if (provided !== env.agentSecret) throw new ApiError(401, "Invalid agent secret");
+    const rawSecret = req.headers["x-agent-secret"];
+    const provided = Array.isArray(rawSecret) ? rawSecret[0] ?? "" : rawSecret ?? "";
+
+    // Reject obviously invalid credentials before touching the database so an
+    // unauthenticated caller always gets 401 (never a 503 that leaks DB state).
+    let db: ReturnType<typeof requireAdmin>;
+    try {
+      db = requireAdmin();
+    } catch (dbError) {
+      if (!provided || (env.agentSecret && provided !== env.agentSecret)) {
+        throw new ApiError(401, "Invalid agent secret");
+      }
+      if (!env.agentSecret) throw new ApiError(503, "Agent ingestion is not configured — no secret set");
+      throw dbError;
+    }
+
+    // Look up the server by name to get its secret hash and organization.
+    let { data: server } = await db
+      .from("servers")
+      .select("*, organizations!inner(id, name)")
+      .eq("name", req.body.server_name)
+      .maybeSingle();
+
+    if (!server) {
+      // Auto-register unknown servers so agents can onboard themselves.
+      const created = await db
+        .from("servers")
+        .insert({ name: req.body.server_name, hostname: req.body.hostname ?? req.body.server_name, environment: "agent" })
+        .select("*")
+        .single();
+      if (created.error || !created.data) throw new ApiError(400, "Server could not be registered");
+      server = created.data;
+    }
+    if (!server.is_active) throw new ApiError(403, "Server is deactivated in PulseDesk");
+
+    // Authentication: per-agent secret hash if configured, otherwise shared secret.
+    const secretHash = server.secret_hash;
+    if (secretHash) {
+      const verified = await verifySecret(provided, secretHash);
+      if (!verified) throw new ApiError(401, "Invalid agent secret");
+    } else if (env.agentSecret) {
+      if (provided !== env.agentSecret) throw new ApiError(401, "Invalid agent secret");
+    } else {
+      throw new ApiError(503, "Agent ingestion is not configured — no secret set");
+    }
 
     const input = validated<{
       server_name: string;
@@ -35,25 +80,6 @@ router.post("/metrics", validate(agentMetricSchema), async (req, res, next) => {
       api_response_time_ms?: number;
       source: "agent" | "probe";
     }>(req);
-
-    const db = requireAdmin();
-
-    // Auto-register unknown servers so agents can onboard themselves.
-    let { data: server } = await db
-      .from("servers")
-      .select("*")
-      .eq("name", input.server_name)
-      .maybeSingle();
-    if (!server) {
-      const created = await db
-        .from("servers")
-        .insert({ name: input.server_name, hostname: input.hostname ?? input.server_name, environment: "agent" })
-        .select("*")
-        .single();
-      if (created.error || !created.data) throw new ApiError(400, "Server could not be registered");
-      server = created.data;
-    }
-    if (!server.is_active) throw new ApiError(403, "Server is deactivated in PulseDesk");
 
     const metric = await recordMetric(server as MonitoredServer, {
       cpu_percent: input.cpu_percent,

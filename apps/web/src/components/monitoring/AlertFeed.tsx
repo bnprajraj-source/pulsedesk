@@ -8,6 +8,7 @@ import { EmptyState } from "../common/EmptyState";
 import { ErrorState } from "../common/ErrorState";
 import { Skeleton } from "../common/Skeleton";
 import { BellOff, Siren } from "lucide-react";
+import { sourceBadgeClass, sourceBadgeLabel } from "../../components/monitoring/ServerCard";
 
 type Action = "acknowledge" | "escalate" | "resolve";
 
@@ -91,6 +92,11 @@ export function AlertFeed({ alerts, loading, error, onReload, canAct, limit }: A
             </span>
             <span>{alert.server?.name ?? "Platform"}</span>
             {alert.acknowledged_by_profile ? <span>ack by {alert.acknowledged_by_profile.full_name}</span> : null}
+            {alert.source ? (
+              <span className={`ml-2 rounded-full border px-2 py-0.5 font-medium text-[10px] ${sourceBadgeClass(alert.source)} text-sm`}>
+                {sourceBadgeLabel(alert.source)}
+              </span>
+            ) : null}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {availableActions(alert).map((action) => (

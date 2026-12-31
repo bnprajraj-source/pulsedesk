@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireRole } from "../middleware/auth";
 import { ApiError } from "../middleware/error";
+import { env } from "../config/env";
 import {
   buildAlertStats,
   buildEngineerPerformance,
@@ -26,7 +27,8 @@ function rangeFrom(req: { query: Record<string, unknown> }) {
 router.get("/overview", async (req, res, next) => {
   try {
     const category = req.query.category ? String(req.query.category) : undefined;
-    res.json(await buildOverview(rangeFrom(req), category));
+    const orgId = env.organizationId;
+    res.json(await buildOverview(rangeFrom(req), category, orgId));
   } catch (err) {
     next(err);
   }
@@ -35,7 +37,8 @@ router.get("/overview", async (req, res, next) => {
 /** GET /api/analytics/trends — daily ticket created/resolved curves. */
 router.get("/trends", async (req, res, next) => {
   try {
-    res.json(await buildTicketTrends(rangeFrom(req)));
+    const orgId = env.organizationId;
+    res.json(await buildTicketTrends(rangeFrom(req), orgId));
   } catch (err) {
     next(err);
   }
@@ -44,7 +47,8 @@ router.get("/trends", async (req, res, next) => {
 /** GET /api/analytics/engineers — engineer performance table. */
 router.get("/engineers", async (req, res, next) => {
   try {
-    res.json(await buildEngineerPerformance(rangeFrom(req)));
+    const orgId = env.organizationId;
+    res.json(await buildEngineerPerformance(rangeFrom(req), orgId));
   } catch (err) {
     next(err);
   }
@@ -53,7 +57,8 @@ router.get("/engineers", async (req, res, next) => {
 /** GET /api/analytics/infrastructure — per-server uptime and utilisation. */
 router.get("/infrastructure", async (req, res, next) => {
   try {
-    res.json(await buildInfrastructure(rangeFrom(req)));
+    const orgId = env.organizationId;
+    res.json(await buildInfrastructure(rangeFrom(req), orgId));
   } catch (err) {
     next(err);
   }
@@ -62,7 +67,8 @@ router.get("/infrastructure", async (req, res, next) => {
 /** GET /api/analytics/alerts — alert frequency and breakdowns. */
 router.get("/alerts", async (req, res, next) => {
   try {
-    res.json(await buildAlertStats(rangeFrom(req)));
+    const orgId = env.organizationId;
+    res.json(await buildAlertStats(rangeFrom(req), orgId));
   } catch (err) {
     next(err);
   }
@@ -71,7 +77,8 @@ router.get("/alerts", async (req, res, next) => {
 /** GET /api/analytics/incidents — incident trends and MTTR. */
 router.get("/incidents", async (req, res, next) => {
   try {
-    res.json(await buildIncidentStats(rangeFrom(req)));
+    const orgId = env.organizationId;
+    res.json(await buildIncidentStats(rangeFrom(req), orgId));
   } catch (err) {
     next(err);
   }

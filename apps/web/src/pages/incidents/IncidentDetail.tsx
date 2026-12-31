@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { AuditLog, Incident, IncidentComment, TicketPriority } from "@pulsedesk/shared/types";
+import type { IncidentInvestigation } from "@pulsedesk/shared/platform/router";
 import { INCIDENT_STATUSES, TICKET_PRIORITIES } from "@pulsedesk/shared/constants";
 import { api, errorMessage } from "../../services/api";
 import { useApi } from "../../hooks/useApi";
@@ -10,7 +11,7 @@ import { useToast } from "../../context/ToastContext";
 import { IncidentStatusBadge, PriorityBadge } from "../../components/common/Badge";
 import { ErrorState } from "../../components/common/ErrorState";
 import { Skeleton } from "../../components/common/Skeleton";
-import { ArrowLeft, ExternalLink, LifeBuoy, Server as ServerIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, ExternalLink, LifeBuoy, RefreshCw, Server as ServerIcon, ShieldAlert, Sparkles } from "lucide-react";
 import { formatDateTime, timeAgo } from "../../utils/format";
 
 interface EngineerRow {
@@ -198,6 +199,12 @@ export default function IncidentDetail() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          <IncidentInvestigationCard
+            incidentId={incident.id}
+            canEdit={canEdit}
+            onUseCause={(cause) => void patch({ root_cause: cause }, "Root cause updated from AI investigation")}
+          />
+
           <section className="card p-4" aria-label="Description">
             <h2 className="caps mb-2">Summary</h2>
             <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-ink/90">
@@ -472,5 +479,210 @@ export default function IncidentDetail() {
         </div>
       </div>
     </div>
+  );
+}
+
+function IncidentInvestigationCard({
+  incidentId,
+  canEdit,
+  onUseCause,
+}: {
+  incidentId: string;
+  canEdit: boolean;
+  onUseCause: (cause: string) => void;
+}) {
+  const [data, setData] = useState<IncidentInvestigation | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    setData(null);
+    setError(null);
+    setExpanded(false);
+  }, [incidentId]);
+
+  const investigate = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.post<IncidentInvestigation>(`/api/incidents/${incidentId}/ai-investigate`);
+      setData(res);
+    } catch (err) {
+      setError(errorMessage(err, "AI investigation failed"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const priorityTone = (priority: "Immediate" | "High" | "Medium") =>
+    priority === "Immediate" ? "bg-red-500/10 text-red-500" : priority === "High" ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-blue-500/10 text-blue-500";
+
+  const timeline = data ? [...data.timeline].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : [];
+
+  return (
+    <section className="card p-4" aria-label="AI investigation">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
+            <Sparkles size={16} />
+          </span>
+          <div>
+            <h2 className="caps">AI investigation</h2>
+            <p className="text-[11px] text-muted">{data ? data.engine : "PulseReason correlates telemetry, alerts, findings and AIRE predictions"}</p>
+          </div>
+        </div>
+        {data ? (
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">
+              {Math.round(data.confidence * 100)}% confidence
+            </span>
+            <button type="button" className="btn-ghost px-2.5 py-1 text-[12px]" disabled={loading} onClick={() => void investigate()}>
+              <RefreshCw size={12} className={loading ? "animate-spin" : ""} /> {loading ? "Analyzing…" : "Re-run"}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {!data ? (
+        <div className="mt-3">
+          <p className="text-[12.5px] leading-relaxed text-muted">
+            Build an evidence-backed investigation from the incident record, {""}
+            latest server metrics, linked monitoring alerts, security events and AIRE predictive findings — with a likely cause, recommended steps and matching playbooks.
+          </p>
+          <button type="button" className="btn mt-3" disabled={loading} onClick={() => void investigate()}>
+            {loading ? (
+              <>
+                <RefreshCw size={14} className="animate-spin" /> Investigating…
+              </>
+            ) : (
+              <>
+                <Sparkles size={14} /> Run AI investigation
+              </>
+            )}
+          </button>
+          {error ? <p className="mt-2 text-[12px] text-red-500">{error}</p> : null}
+        </div>
+      ) : (
+        <div className="mt-3 space-y-3">
+          <p className="rounded-lg border border-accent/25 bg-accent/5 p-3 text-[13px] leading-relaxed">{data.summary}</p>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-line bg-bg p-3">
+              <p className="caps mb-1 flex items-center gap-1.5">
+                <ShieldAlert size={11} /> Likely cause
+              </p>
+              <p className="text-[13px] leading-relaxed">{data.likely_cause}</p>
+              {canEdit ? (
+                <button
+                  type="button"
+                  className="btn-ghost mt-2 px-2.5 py-1 text-[11px]"
+                  onClick={() => onUseCause(data.likely_cause)}
+                >
+                  <CheckCircle2 size={12} /> Save as root cause
+                </button>
+              ) : null}
+            </div>
+            <div className="rounded-lg border border-line bg-bg p-3">
+              <p className="caps mb-1">Impact</p>
+              <p className="text-[13px] leading-relaxed">{data.impact}</p>
+            </div>
+          </div>
+
+          {data.recommended_steps.length > 0 ? (
+            <div>
+              <p className="caps mb-2">Recommended steps</p>
+              <ol className="space-y-2">
+                {data.recommended_steps.map((step, index) => (
+                  <li key={`${step.title}-${index}`} className="flex items-start gap-2.5 rounded-lg border border-line bg-bg p-2.5">
+                    <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[10px] font-bold text-accent">
+                      {index + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-[13px] font-medium">{step.title}</p>
+                        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${priorityTone(step.priority)}`}>{step.priority}</span>
+                      </div>
+                      <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{step.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div>
+              <p className="caps mb-2">Evidence ({data.evidence.length})</p>
+              <ul className="space-y-1.5">
+                {(expanded ? data.evidence : data.evidence.slice(0, 4)).map((item, index) => (
+                  <li key={`${item.source}-${index}`} className="rounded-lg border border-line/70 bg-bg/60 px-2.5 py-2">
+                    <p className="text-[10.5px] font-semibold uppercase tracking-wide text-accent">{item.source}</p>
+                    <p className="mt-0.5 text-[12px] leading-relaxed text-ink/90">{item.fact}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="caps mb-2">Correlated timeline</p>
+              <ol className="relative space-y-2.5 border-l border-line pl-3">
+                {timeline.map((event, index) => (
+                  <li key={`${event.at}-${index}`} className="relative">
+                    <span className="absolute -left-[17px] top-1.5 h-2 w-2 rounded-full bg-accent" />
+                    <p className="text-[12px] leading-snug">{event.event}</p>
+                    <p className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] text-muted">
+                      <Clock size={10} /> {formatDateTime(event.at)}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+
+          {(data.related_playbooks.length > 0 || data.related_predictions.length > 0) ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              {data.related_playbooks.length > 0 ? (
+                <div>
+                  <p className="caps mb-2">Matching playbooks</p>
+                  <div className="space-y-1.5">
+                    {data.related_playbooks.map((pb) => (
+                      <Link key={pb.id} to="/aire/playbooks" className="block rounded-lg border border-line/70 bg-bg/60 px-2.5 py-2 transition-colors hover:border-accent/50">
+                        <p className="flex items-center justify-between gap-2 text-[12.5px] font-medium">
+                          {pb.name} <ArrowRight size={12} className="shrink-0 text-accent" />
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-muted">{pb.reason}</p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {data.related_predictions.length > 0 ? (
+                <div>
+                  <p className="caps mb-2">Related predictions</p>
+                  <div className="space-y-1.5">
+                    {data.related_predictions.map((pred) => (
+                      <Link key={pred.id} to="/aire/predictions" className="block rounded-lg border border-line/70 bg-bg/60 px-2.5 py-2 transition-colors hover:border-accent/50">
+                        <p className="flex items-center justify-between gap-2 text-[12.5px] font-medium">
+                          <span className="min-w-0 truncate">{pred.title}</span>
+                          <span className="shrink-0 text-[11px] font-semibold text-amber-500">Risk {pred.risk_score}</span>
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-muted">Confidence {pred.confidence}%</p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {data.evidence.length > 4 ? (
+            <button type="button" className="text-[12px] font-medium text-accent hover:underline" onClick={() => setExpanded((v) => !v)}>
+              {expanded ? "Show fewer evidence items" : `Show all ${data.evidence.length} evidence items`}
+            </button>
+          ) : null}
+        </div>
+      )}
+      {error ? <p className="mt-2 text-[12px] text-red-500">{error}</p> : null}
+    </section>
   );
 }

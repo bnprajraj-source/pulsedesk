@@ -58,12 +58,13 @@ function fillDaily(range: DateRange, counts: Map<string, number>): TrendPoint[] 
 }
 
 /** Main dashboard numbers: tickets, incidents, alerts, uptime and SLA. */
-export async function buildOverview(range: DateRange, category?: string): Promise<AnalyticsOverview> {
+export async function buildOverview(range: DateRange, category?: string, orgId?: string): Promise<AnalyticsOverview> {
   const db = requireAdmin();
 
-  let ticketQuery = db
-    .from("tickets")
-    .select("id,status,priority,category,created_at,resolved_at,due_at")
+  let ticketQuery = db.from("tickets").select("id,status,priority,category,created_at,resolved_at,due_at");
+  if (orgId) ticketQuery = ticketQuery.eq("organization_id", orgId);
+
+  ticketQuery = ticketQuery
     .gte("created_at", range.from.toISOString())
     .lte("created_at", range.to.toISOString())
     .is("archived_at", null);
@@ -71,22 +72,9 @@ export async function buildOverview(range: DateRange, category?: string): Promis
 
   const [ticketsRes, incidentsRes, alertsRes, metricsRes] = await Promise.all([
     ticketQuery,
-    db
-      .from("incidents")
-      .select("id,status,started_at,resolved_at")
-      .gte("created_at", range.from.toISOString())
-      .lte("created_at", range.to.toISOString()),
-    db
-      .from("alerts")
-      .select("id,severity,status,opened_at")
-      .gte("opened_at", range.from.toISOString())
-      .lte("opened_at", range.to.toISOString()),
-    db
-      .from("server_metrics")
-      .select("id,is_available")
-      .gte("collected_at", range.from.toISOString())
-      .lte("collected_at", range.to.toISOString())
-      .limit(5000),
+    db.from("incidents").select("id,status,started_at,resolved_at").gte("created_at", range.from.toISOString()).lte("created_at", range.to.toISOString()),
+    db.from("alerts").select("id,severity,status,opened_at").gte("opened_at", range.from.toISOString()).lte("opened_at", range.to.toISOString()),
+    db.from("server_metrics").select("id,is_available").gte("collected_at", range.from.toISOString()).lte("collected_at", range.to.toISOString()).limit(5000),
   ]);
 
   const tickets = (ticketsRes.data ?? []) as Array<Pick<Ticket, "status" | "priority" | "category" | "resolved_at" | "due_at">>;
@@ -155,11 +143,12 @@ export async function buildOverview(range: DateRange, category?: string): Promis
 }
 
 /** Daily created/resolved ticket volume for trend charts. */
-export async function buildTicketTrends(range: DateRange): Promise<{ created: TrendPoint[]; resolved: TrendPoint[] }> {
+export async function buildTicketTrends(range: DateRange, orgId?: string): Promise<{ created: TrendPoint[]; resolved: TrendPoint[] }> {
   const db = requireAdmin();
-  const { data } = await db
-    .from("tickets")
-    .select("created_at,resolved_at")
+  let ticketQuery = db.from("tickets").select("created_at,resolved_at");
+  if (orgId) ticketQuery = ticketQuery.eq("organization_id", orgId);
+
+  const { data } = await ticketQuery
     .gte("created_at", range.from.toISOString())
     .lte("created_at", range.to.toISOString())
     .is("archived_at", null)
@@ -179,14 +168,19 @@ export async function buildTicketTrends(range: DateRange): Promise<{ created: Tr
 }
 
 /** Per-engineer resolution statistics. */
-export async function buildEngineerPerformance(range: DateRange): Promise<EngineerPerformanceRow[]> {
+export async function buildEngineerPerformance(range: DateRange, orgId?: string): Promise<EngineerPerformanceRow[]> {
   const db = requireAdmin();
+  let profileQuery = db.from("profiles").select("id, full_name").eq("role", "ENGINEER").eq("is_active", true);
+  let ticketQuery = db.from("tickets").select("assignee_id,status,resolved_at,created_at,priority").not("assignee_id", "is", null);
+
+  if (orgId) {
+    profileQuery = profileQuery.eq("organization_id", orgId);
+    ticketQuery = ticketQuery.eq("organization_id", orgId);
+  }
+
   const [profilesRes, ticketsRes] = await Promise.all([
-    db.from("profiles").select("id, full_name").eq("role", "ENGINEER").eq("is_active", true),
-    db
-      .from("tickets")
-      .select("assignee_id,status,resolved_at,created_at,priority")
-      .not("assignee_id", "is", null)
+    profileQuery,
+    ticketQuery
       .gte("created_at", range.from.toISOString())
       .lte("created_at", range.to.toISOString())
       .is("archived_at", null)
@@ -224,22 +218,22 @@ export async function buildEngineerPerformance(range: DateRange): Promise<Engine
 }
 
 /** Server health, uptime and per-server alert frequency. */
-export async function buildInfrastructure(range: DateRange) {
+export async function buildInfrastructure(range: DateRange, orgId?: string) {
   const db = requireAdmin();
+  let serverQuery = db.from("servers").select("*").order("name");
+  let metricQuery = db.from("server_metrics").select("server_id,is_available,cpu_percent,memory_percent,disk_percent,collected_at");
+  let alertQuery = db.from("alerts").select("server_id,severity,status");
+
+  if (orgId) {
+    serverQuery = serverQuery.eq("organization_id", orgId);
+    metricQuery = metricQuery.eq("organization_id", orgId);
+    alertQuery = alertQuery.eq("organization_id", orgId);
+  }
+
   const [serversRes, metricsRes, alertsRes] = await Promise.all([
-    db.from("servers").select("*").order("name"),
-    db
-      .from("server_metrics")
-      .select("server_id,is_available,cpu_percent,memory_percent,disk_percent,collected_at")
-      .gte("collected_at", range.from.toISOString())
-      .lte("collected_at", range.to.toISOString())
-      .limit(5000),
-    db
-      .from("alerts")
-      .select("server_id,severity,status")
-      .gte("opened_at", range.from.toISOString())
-      .lte("opened_at", range.to.toISOString())
-      .limit(5000),
+    serverQuery,
+    metricQuery.gte("collected_at", range.from.toISOString()).lte("collected_at", range.to.toISOString()).limit(5000),
+    alertQuery.gte("opened_at", range.from.toISOString()).lte("opened_at", range.to.toISOString()).limit(5000),
   ]);
 
   const servers = (serversRes.data ?? []) as Server[];
@@ -276,11 +270,13 @@ export async function buildInfrastructure(range: DateRange) {
 }
 
 /** Alert frequency by day and breakdown by type/severity. */
-export async function buildAlertStats(range: DateRange) {
+export async function buildAlertStats(range: DateRange, orgId?: string) {
   const db = requireAdmin();
-  const { data } = await db
-    .from("alerts")
-    .select("alert_type,severity,status,opened_at")
+  let alertQuery = db.from("alerts").select("alert_type,severity,status,opened_at");
+
+  if (orgId) alertQuery = alertQuery.eq("organization_id", orgId);
+
+  const { data } = await alertQuery
     .gte("opened_at", range.from.toISOString())
     .lte("opened_at", range.to.toISOString())
     .limit(5000);
@@ -305,11 +301,13 @@ export async function buildAlertStats(range: DateRange) {
 }
 
 /** Incident creation trend and status mix. */
-export async function buildIncidentStats(range: DateRange) {
+export async function buildIncidentStats(range: DateRange, orgId?: string) {
   const db = requireAdmin();
-  const { data } = await db
-    .from("incidents")
-    .select("status,priority,created_at,resolved_at,started_at")
+  let incidentQuery = db.from("incidents").select("status,priority,created_at,resolved_at,started_at");
+
+  if (orgId) incidentQuery = incidentQuery.eq("organization_id", orgId);
+
+  const { data } = await incidentQuery
     .gte("created_at", range.from.toISOString())
     .lte("created_at", range.to.toISOString())
     .limit(5000);

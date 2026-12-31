@@ -208,7 +208,7 @@ export default function Login() {
           </div>
 
           <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.16em] text-violet-100 backdrop-blur-md">
-            <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-400" style={{ boxShadow: "0 0 8px rgb(232 121 249 / 0.95)" }} />
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" style={{ boxShadow: "0 0 8px rgb(34 211 238 / 0.9)" }} />
             Shape the future of ops
           </div>
 
@@ -216,7 +216,7 @@ export default function Login() {
             Built for the
             <span
               className="block bg-clip-text text-transparent"
-              style={{ backgroundImage: "linear-gradient(100deg, #f5d0fe 0%, #e879f9 45%, #a78bfa 100%)" }}
+              style={{ backgroundImage: "linear-gradient(100deg, #ede9fe 0%, #a78bfa 45%, #38bdf8 100%)" }}
             >
               Next Generation
             </span>
@@ -237,10 +237,10 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setActiveFeature(feature)}
-                  className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-[12.5px] text-violet-50/90 backdrop-blur-md transition-all hover:border-fuchsia-300/50 hover:bg-white/15 focus-visible:outline-white"
+                  className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-[12.5px] text-violet-50/90 backdrop-blur-md transition-all hover:border-violet-300/50 hover:bg-white/15 focus-visible:outline-white"
                   aria-label={`Learn more about ${feature.title}`}
                 >
-                  <feature.icon size={14} className="text-fuchsia-300" />
+                  <feature.icon size={14} className="text-violet-300" />
                   {feature.text}
                 </button>
               </li>
@@ -302,7 +302,7 @@ export default function Login() {
                   onClick={() => openAuthMode(tab.id)}
                   className={`flex-1 rounded-full px-2 py-1.5 text-[13px] font-semibold transition-all ${
                     mode === tab.id
-                      ? "bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-glow"
+                      ? "bg-gradient-to-r from-violet-600 to-violet-500 text-white shadow-glow"
                       : "text-muted hover:text-ink"
                   }`}
                 >

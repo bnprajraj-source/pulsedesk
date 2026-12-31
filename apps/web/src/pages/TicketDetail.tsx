@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { AuditLog, Ticket, TicketAttachment, TicketComment, TicketPriority, TicketStatus } from "@pulsedesk/shared/types";
+import type { TicketTriage } from "@pulsedesk/shared/platform/router";
 import { TICKET_PRIORITIES, TICKET_STATUSES } from "@pulsedesk/shared/constants";
 import { api, errorMessage } from "../services/api";
 import { useApi } from "../hooks/useApi";
@@ -15,9 +16,10 @@ import { Skeleton, SkeletonText } from "../components/common/Skeleton";
 import { Spinner } from "../components/common/Spinner";
 import { CommentThread } from "../components/tickets/CommentThread";
 import { AttachmentList } from "../components/tickets/AttachmentList";
-import { Archive, ArrowLeft, Clock, FileText, History as HistoryIcon, Pencil, Plus, UserRound } from "lucide-react";
+import { Archive, ArrowLeft, CheckCircle2, Clock, Copy, FileText, History as HistoryIcon, Pencil, Plus, RefreshCw, Sparkles, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { formatDateTime, isPast, timeAgo } from "../utils/format";
+import { RichText } from "./platform/ui";
 
 interface EngineerRow {
   id: string;
@@ -282,6 +284,10 @@ export default function TicketDetail() {
             </dl>
           </section>
 
+          {isStaff ? (
+            <TicketTriageCard ticketId={ticket.id} onApply={(body, message) => patch(body, message)} />
+          ) : null}
+
           {/* history timeline */}
           <section className="card p-4" aria-label="History">
             <h2 className="caps mb-3">History</h2>
@@ -345,5 +351,181 @@ export default function TicketDetail() {
         onClose={() => setConfirmArchive(false)}
       />
     </div>
+  );
+}
+
+function TriageRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-line/60 py-2 last:border-0">
+      <span className="text-[11px] uppercase tracking-wider text-muted">{label}</span>
+      <span className="text-right text-[12.5px]">{children}</span>
+    </div>
+  );
+}
+
+function TicketTriageCard({
+  ticketId,
+  onApply,
+}: {
+  ticketId: string;
+  onApply: (body: Record<string, unknown>, message: string) => Promise<unknown>;
+}) {
+  const toast = useToast();
+  const [data, setData] = useState<TicketTriage | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setData(null);
+    setError(null);
+  }, [ticketId]);
+
+  const runTriage = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.post<TicketTriage>(`/api/tickets/${ticketId}/triage`);
+      setData(res);
+    } catch (err) {
+      setError(errorMessage(err, "AI triage failed"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const apply = async () => {
+    if (!data) return;
+    setApplying(true);
+    try {
+      await onApply(
+        { category: data.suggested_category, priority: data.suggested_priority },
+        `Applied AI triage: ${data.suggested_category} · ${data.suggested_priority}`,
+      );
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const copyResponse = async () => {
+    if (!data) return;
+    try {
+      await navigator.clipboard.writeText(data.suggested_response);
+      setCopied(true);
+      toast.success("Suggested response copied");
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Couldn't copy to clipboard");
+    }
+  };
+
+  return (
+    <section className="card p-4" aria-label="AI triage">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="caps flex items-center gap-1.5">
+          <Sparkles size={12} className="text-accent" /> AI triage
+        </h2>
+        {data ? (
+          <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10.5px] font-semibold text-accent">
+            {Math.round(data.confidence * 100)}% confidence
+          </span>
+        ) : null}
+      </div>
+
+      {!data ? (
+        <div>
+          <p className="text-[12px] leading-relaxed text-muted">
+            Let PulseDesk classify this ticket, suggest priority and routing, find similar historical tickets and draft a response from verified facts.
+          </p>
+          <button type="button" className="btn mt-3 w-full" disabled={loading} onClick={() => void runTriage()}>
+            {loading ? (
+              <>
+                <RefreshCw size={14} className="animate-spin" /> Triaging…
+              </>
+            ) : (
+              <>
+                <Sparkles size={14} /> Run AI triage
+              </>
+            )}
+          </button>
+          {error ? <p className="mt-2 text-[12px] text-red-500">{error}</p> : null}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="rounded-lg border border-accent/25 bg-accent/5 p-2.5">
+            <RichText text={data.summary} />
+          </div>
+
+          <div>
+            <TriageRow label="Category">
+              <span className="font-medium">{data.suggested_category}</span>
+              <p className="mt-0.5 text-[11px] text-muted">{data.category_reason}</p>
+            </TriageRow>
+            <TriageRow label="Priority">
+              <span className="font-medium">{data.suggested_priority}</span>
+              <p className="mt-0.5 text-[11px] text-muted">{data.priority_reason}</p>
+            </TriageRow>
+            <TriageRow label="Suggested team">
+              <span className="font-medium">{data.suggested_assignee.team}</span>
+              <p className="mt-0.5 text-[11px] text-muted">{data.suggested_assignee.reason}</p>
+            </TriageRow>
+          </div>
+
+          <button type="button" className="btn w-full" disabled={applying} onClick={() => void apply()}>
+            <CheckCircle2 size={14} /> {applying ? "Applying…" : "Apply category & priority"}
+          </button>
+
+          {data.next_steps.length > 0 ? (
+            <div>
+              <p className="caps mb-1.5">Next steps</p>
+              <ul className="space-y-1">
+                {data.next_steps.map((step) => (
+                  <li key={step} className="flex items-start gap-1.5 text-[12px] leading-relaxed text-muted">
+                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" /> {step}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {data.similar_tickets.length > 0 ? (
+            <div>
+              <p className="caps mb-1.5">Similar tickets</p>
+              <div className="space-y-1">
+                {data.similar_tickets.map((sim) => (
+                  <Link
+                    key={sim.id}
+                    to={`/tickets/${sim.id}`}
+                    className="flex items-start justify-between gap-2 rounded-lg border border-line/70 bg-bg/40 px-2.5 py-1.5 text-[12px] transition-colors hover:border-accent/50"
+                  >
+                    <span className="min-w-0">
+                      <span className="font-medium">#{sim.number}</span> <span className="text-muted">{sim.title}</span>
+                    </span>
+                    <span className="shrink-0 text-[11px] font-semibold text-accent">{sim.similarity}%</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <p className="caps">Suggested response</p>
+              <button type="button" className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline" onClick={() => void copyResponse()}>
+                {copied ? <CheckCircle2 size={11} /> : <Copy size={11} />} {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <p className="whitespace-pre-wrap rounded-lg border border-line/70 bg-bg/40 p-2.5 text-[12px] leading-relaxed text-ink/90">
+              {data.suggested_response}
+            </p>
+          </div>
+
+          <button type="button" className="btn-ghost w-full px-3 py-1.5 text-[12px]" disabled={loading} onClick={() => void runTriage()}>
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> {loading ? "Re-running…" : "Re-run triage"}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

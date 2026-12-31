@@ -33,9 +33,60 @@ function endpointColumns(value: string, side: "dependent" | "dependency"): Recor
   return { [`${side}_${resource.type}_id`]: resource.id };
 }
 
-router.get("/", requireRole(...READ_ROLES), async (_req, res, next) => {
+router.get("/:server_id/dependencies", requireRole(...READ_ROLES), async (req, res, next) => {
   try {
-    res.json(await buildTopology());
+    const db = requireAdmin();
+    const { server_id } = req.params as { server_id: string };
+    // Get all dependencies where this server is either dependent or dependency
+    const { data: deps, error } = await db
+      .from("service_dependencies")
+      .select(
+        "*",
+      )
+      .or(`dependent_server_id.eq.${server_id},dependency_server_id.eq.${server_id}`);
+    if (error) throw new ApiError(500, error.message);
+    res.json(deps);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/:server_id/dependency-graph", requireRole(...READ_ROLES), async (req, res, next) => {
+  try {
+    const db = requireAdmin();
+    const { server_id } = req.params as { server_id: string };
+    // Get the server and its dependencies
+    const { data: server, error: serverError } = await db
+      .from("servers")
+      .select("*, organizations!inner(id, name)")
+      .eq("id", server_id)
+      .maybeSingle();
+    if (serverError || !server) throw new ApiError(404, "Server not found");
+
+    // Get dependencies where server is involved
+    const { data: deps, error: depError } = await db
+      .from("service_dependencies")
+      .select(
+        "*",
+      )
+      .or(`dependent_server_id.eq.${server_id},dependency_server_id.eq.${server_id}`);
+    if (depError) throw new ApiError(500, depError.message);
+
+    // Get services involved
+    const serviceIds = new Set<string>();
+    const depsWithServices = deps?.filter((d: any) => {
+      if (d.dependent_service_id) serviceIds.add(d.dependent_service_id);
+      if (d.dependency_service_id) serviceIds.add(d.dependency_service_id);
+      return true;
+    });
+
+    const { data: services, error: svcError } = await db
+      .from("service_catalog")
+      .select("*")
+      .in("id", Array.from(serviceIds));
+    if (svcError) throw new ApiError(500, svcError.message);
+
+    res.json({ server, dependencies: deps, services });
   } catch (error) {
     next(error);
   }

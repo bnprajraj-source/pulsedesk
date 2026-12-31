@@ -11,6 +11,7 @@ import { ApiError } from "../middleware/error";
 import { validate, validated } from "../middleware/validate";
 import { requireAdmin } from "../lib/supabase";
 import { logAudit } from "../services/audit.service";
+import { env } from "../config/env";
 import { notify } from "../services/notification.service";
 
 const router = Router();
@@ -24,13 +25,12 @@ router.use(requireRole("ADMIN"));
 /** GET /api/admin/profiles — all user accounts with role filters. */
 router.get("/profiles", validate(adminProfileQuerySchema, "query"), async (req, res, next) => {
   try {
-    const q = validated<{ page: number; size: number; role?: string; search?: string }>(req);
+    const q = validated<{ page: number; size: number; role?: string; search?: string; organization_id?: string }>(req);
     const db = requireAdmin();
-    let query = db
-      .from("profiles")
-      .select("*", { count: "exact" })
-      .order("created_at", { ascending: false })
-      .range((q.page - 1) * q.size, q.page * q.size - 1);
+    const orgId = env.organizationId ?? q.organization_id;
+    let query = db.from("profiles").select("*", { count: "exact" });
+    if (orgId) query = query.eq("organization_id", orgId);
+    query = query.order("created_at", { ascending: false }).range((q.page - 1) * q.size, q.page * q.size - 1);
     if (q.role) query = query.eq("role", q.role);
     if (q.search) {
       const term = q.search.replace(/[%_,()]/g, " ").trim();
@@ -114,7 +114,10 @@ router.patch("/profiles/:id", validate(adminProfileUpdateSchema), async (req, re
 router.get("/sla-policies", async (_req, res, next) => {
   try {
     const db = requireAdmin();
-    const { data, error } = await db.from("sla_policies").select("*").order("resolution_minutes");
+    const orgId = env.organizationId;
+    let query = db.from("sla_policies").select("*");
+    if (orgId) query = query.eq("organization_id", orgId);
+    const { data, error } = await query.order("resolution_minutes");
     if (error) throw new ApiError(500, error.message);
     res.json(data ?? []);
   } catch (err) {
@@ -128,7 +131,9 @@ router.post("/sla-policies", validate(slaPolicyUpsertSchema), async (req, res, n
     const authed = req as unknown as AuthedRequest;
     const input = validated<Record<string, unknown>>(req);
     const db = requireAdmin();
-    const { data, error } = await db.from("sla_policies").insert(input).select("*").single();
+    const orgId = env.organizationId;
+    const insertInput = orgId ? { ...input, organization_id: orgId } : input;
+    const { data, error } = await db.from("sla_policies").insert(insertInput).select("*").single();
     if (error) throw new ApiError(400, error.message);
     await logAudit({ actorId: authed.user.id, action: "sla.create", entityType: "sla_policy", entityId: (data as { id: string }).id, ip: authed.ip });
     res.status(201).json(data);
@@ -143,9 +148,11 @@ router.patch("/sla-policies/:id", validate(slaPolicyUpsertSchema.partial()), asy
     const authed = req as unknown as AuthedRequest;
     const input = validated<Record<string, unknown>>(req);
     const db = requireAdmin();
+    const orgId = env.organizationId;
+    const updateInput = orgId ? { ...input, organization_id: orgId } : input;
     const { data, error } = await db
       .from("sla_policies")
-      .update(input)
+      .update(updateInput)
       .eq("id", req.params.id)
       .select("*")
       .single();
@@ -162,6 +169,8 @@ router.delete("/sla-policies/:id", async (req, res, next) => {
   try {
     const authed = req as unknown as AuthedRequest;
     const db = requireAdmin();
+    const orgId = env.organizationId;
+    const deleteInput = orgId ? { organization_id: orgId } : {};
     const { data, error } = await db
       .from("sla_policies")
       .delete()
@@ -184,13 +193,12 @@ router.delete("/sla-policies/:id", async (req, res, next) => {
 /** GET /api/admin/audit-logs — searchable system audit trail. */
 router.get("/audit-logs", validate(auditLogQuerySchema, "query"), async (req, res, next) => {
   try {
-    const q = validated<{ page: number; size: number; action?: string; entity_type?: string }>(req);
+    const q = validated<{ page: number; size: number; action?: string; entity_type?: string; organization_id?: string }>(req);
     const db = requireAdmin();
-    let query = db
-      .from("audit_logs")
-      .select("*, actor:profiles(id,full_name,email)", { count: "exact" })
-      .order("created_at", { ascending: false })
-      .range((q.page - 1) * q.size, q.page * q.size - 1);
+    const orgId = env.organizationId ?? q.organization_id;
+    let query = db.from("audit_logs").select("*, actor:profiles(id,full_name,email)", { count: "exact" });
+    if (orgId) query = query.eq("organization_id", orgId);
+    query = query.order("created_at", { ascending: false }).range((q.page - 1) * q.size, q.page * q.size - 1);
     if (q.action) query = query.ilike("action", `%${q.action}%`);
     if (q.entity_type) query = query.eq("entity_type", q.entity_type);
     const { data, count, error } = await query;
@@ -209,7 +217,10 @@ router.get("/audit-logs", validate(auditLogQuerySchema, "query"), async (req, re
 router.get("/stats", async (_req, res, next) => {
   try {
     const db = requireAdmin();
-    const { data, error } = await db.from("profiles").select("role, is_active");
+    const orgId = env.organizationId;
+    let query = db.from("profiles").select("role, is_active");
+    if (orgId) query = query.eq("organization_id", orgId);
+    const { data, error } = await query;
     if (error) throw new ApiError(500, error.message);
     const rows = (data ?? []) as Array<{ role: UserRole; is_active: boolean }>;
     const byRole = { ADMIN: 0, ENGINEER: 0, EMPLOYEE: 0, VIEWER: 0 } as Record<UserRole, number>;

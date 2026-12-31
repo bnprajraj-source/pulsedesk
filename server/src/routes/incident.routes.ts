@@ -14,20 +14,22 @@ import { requireAdmin } from "../lib/supabase";
 import { logAudit } from "../services/audit.service";
 import { notify, notifyRoles } from "../services/notification.service";
 import { emitToRoles } from "../sockets";
+import { env } from "../config/env";
 
 const router = Router();
 
 const INCIDENT_SELECT =
-  "*, server:servers(id,name), assignee:profiles(id,full_name), related_ticket:tickets(id,number,title)";
+  "*, server:servers(id,name,organization_id), assignee:profiles(id,full_name), related_ticket:tickets(id,number,title)";
 
 router.use(requireRole("ADMIN", "ENGINEER", "VIEWER"));
 
 /** GET /api/incidents — list with optional status/priority/server filters. */
 router.get("/", validate(incidentQuerySchema, "query"), async (req, res, next) => {
   try {
-    const q = validated<{ status?: string; priority?: string; server_id?: string }>(req);
+    const q = validated<{ status?: string; priority?: string; server_id?: string; organization_id?: string }>(req);
     const db = requireAdmin();
-    let query = db.from("incidents").select(INCIDENT_SELECT).order("created_at", { ascending: false });
+    const orgId = env.organizationId ?? q.organization_id;
+    let query = db.from("incidents").select(INCIDENT_SELECT).eq("organization_id", orgId).order("created_at", { ascending: false });
     if (q.status) query = query.eq("status", q.status);
     if (q.priority) query = query.eq("priority", q.priority);
     if (q.server_id) query = query.eq("server_id", q.server_id);

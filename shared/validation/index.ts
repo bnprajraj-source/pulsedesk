@@ -106,6 +106,7 @@ export const alertQuerySchema = z.object({
   severity: z.enum(TICKET_PRIORITIES as unknown as [string, ...string[]]).optional(),
   alert_type: z.enum(ALERT_TYPES as unknown as [string, ...string[]]).optional(),
   server_id: uuid.optional(),
+  organization_id: uuid.optional(),
   limit: z.coerce.number().int().min(1).max(200).default(100),
 });
 
@@ -188,6 +189,11 @@ export const auditLogQuerySchema = paginationSchema.extend({
 
 export const analyticsQuerySchema = dateRangeSchema.extend({
   category: z.string().max(100).optional(),
+});
+
+export const alertAssignmentSchema = z.object({
+  user_id: z.string().uuid(),
+  role: z.enum(USER_ROLES as unknown as [string, ...string[]]),
 });
 
 // ---------------------------------------------------------------------------
@@ -385,6 +391,15 @@ export const portalRequestQuerySchema = paginationSchema.extend({
   search: z.string().max(200).optional(),
 });
 
+export const ticketFeedbackCreateSchema = z.object({
+  rating: z.coerce.number().int().min(1).max(5),
+  title: z.string().trim().min(1).max(200),
+  comment: z.string().trim().max(1000).optional().nullable(),
+  is_anonymous: z.boolean().default(false),
+});
+
+export type TicketFeedbackCreateInput = z.infer<typeof ticketFeedbackCreateSchema>;
+
 export type TicketCreateInput = z.infer<typeof ticketCreateSchema>;
 export type TicketUpdateInput = z.infer<typeof ticketUpdateSchema>;
 export type TicketQueryInput = z.infer<typeof ticketQuerySchema>;
@@ -393,3 +408,4 @@ export type IncidentUpdateInput = z.infer<typeof incidentUpdateSchema>;
 export type AgentMetricInput = z.infer<typeof agentMetricSchema>;
 export type ServerCreateInput = z.infer<typeof serverCreateSchema>;
 export type AttachmentCreateInput = z.infer<typeof attachmentCreateSchema>;
+export type AlertAssignmentInput = z.infer<typeof alertAssignmentSchema>;

@@ -32,6 +32,64 @@ built as a production-shaped TypeScript monorepo for a BTech final-year capstone
 
 ## Features
 
+**AI-native IT operations platform**
+
+- **Command Center** — Managed Readiness Index (MRI) score, health / security /
+  compliance trends, live priority feed, guided setup checklist, connector health
+  and built-in **Attack Simulator** + **Stress Test** simulations to prove the
+  Mythos 8-layer defense and AIRE response.
+- **AIDEO framework** — Data, Intelligence, Orchestration and Experience layers
+  powering PulseSense, PulseDetect, PulseFlow, PulseChat, PulseScore and
+  PulsePortal, with the Sense → Decide → Act → Verify → Improve loop.
+- **PulseDesk Copilot** — grounded, explainable chat assistant that answers from
+  live servers, alerts, security events, compliance controls, patches, AIRE
+  predictions, tickets and spend. Returns verified facts, deep links, suggested
+  follow-ups and can create tickets from chat.
+- **AIRE (Autonomous IT Reasoning Engine)** — autonomy modes (Advisory,
+  Supervised, Autonomous), approval queue, self-heal events, autonomous
+  resolutions, model accuracy / precision / recall metrics, learning loop with
+  human feedback, **Predictive Alerts** with risk scores + lead time and
+  recommended playbooks, and **Remediation Playbooks** with step logs,
+  approval gates and execution history.
+- **Device Management** — unified endpoint fleet with health scores, posture
+  (encryption, firewall, antivirus, updates), resource meters, filters and
+  operator actions (sync, isolate, release, restart, scan, remediate).
+- **Security Operations** — Mythos 8-layer defense dashboard, security events
+  with investigation / isolate / forensics / block / contain actions, threat
+  indicators, and a cybersecurity assessment with on-demand scanning.
+- **Compliance & Governance** — framework scorecards (SOC 2, ISO 27001, HIPAA,
+  PCI DSS, GDPR, NIST CSF…), control remediation tracking, 5×5 risk heat map,
+  risk register CRUD, policy reviews and approvals.
+- **Patch Management** — patch catalog (CVSS, KB, CVE), approval workflow,
+  deployment rings with scheduled rollouts, auto-rollback and compliance trend.
+- **Runbooks** — allow-listed operations with parameter schemas, role gates,
+  administrator approval, execution results and documented rollback plans.
+- **Cost Optimization** — AI spend analysis across licences, compute, storage,
+  SaaS and cloud; findings tracked from open → in progress → applied with
+  realized and projected savings.
+- **Integrations Marketplace** — 60+ certified integrations across ITSM, RMM,
+  Microsoft, cloud, security, identity, backup and communication categories
+  with connect / sync / disconnect lifecycle.
+- **Cloud Sync** — Microsoft 365 and Google Workspace tenant connections with
+  delta sync pipeline, webhook status, sync runs and user/device counts.
+- **MSP multi-tenant console** — per-tenant health / security / compliance /
+  patch scores, revenue vs cost trend, tenant CRUD, invoicing and payment
+  tracking, and white-label branding with live portal preview.
+- **Maturity Assessment** — 18-question Gartner-style assessment scored across
+  six dimensions with peer comparison, improvement roadmap and history.
+- **Tenant Benchmarking** — cohort leaderboard across seven outcome metrics,
+  percentile breakdowns, improvement plan and CSV export.
+- **Power BI Analytics** — four board-ready dashboard tabs (Executive, Service
+  desk, Operations & security, Automation & cost) with per-view CSV export.
+- **Ticket AI triage** on ticket detail (category, priority, routing, similar
+  tickets, suggested response) and **Incident AI investigation** on incident
+  detail (likely cause, impact, evidence, correlated timeline, recommended
+  steps, matching playbooks and predictions).
+- All platform state is persisted per organisation in `platform_state`
+  (migration `supabase/migrations/202612300001_ai_native_platform.sql`) in real
+  mode and held in-memory in demo mode, using one shared business-logic layer in
+  `shared/platform/`.
+
 **IT Service Desk**
 - Ticket CRUD with categories, priorities (Low→Critical), five statuses
   (Open · In Progress · Pending · Resolved · Closed), assignment, search,
