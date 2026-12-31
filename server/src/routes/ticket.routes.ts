@@ -30,7 +30,11 @@ import {
 const router = Router();
 
 const TICKET_SELECT =
-  "*, requester:profiles!tickets_requester_id_fkey(id,full_name,email), assignee:profiles!tickets_assignee_id_fkey(id,full_name,email), organization_id";
+  "*, requester:profiles!tickets_requester_id_fkey(id,full_name,email), assignee:profiles!tickets_assignee_id_fkey(id,full_name,email)";
+
+function isMissingOrganizationColumn(error: { message?: string } | null): boolean {
+  return Boolean(error?.message?.includes("tickets.organization_id") && error.message.includes("does not exist"));
+}
 
 /** Fetch a ticket for the caller or throw 404 (avoids existence leaks). */
 async function mustAccess(req: AuthedRequest, ticketId: string): Promise<Ticket> {
@@ -63,32 +67,38 @@ router.get("/", validate(ticketQuerySchema, "query"), async (req, res, next) => 
     const authed = req as unknown as AuthedRequest;
     const orgId = env.organizationId ?? q.organization_id;
 
-    let query = db
-      .from("tickets")
-      .select(TICKET_SELECT, { count: "exact" })
-      .is("archived_at", null);
+    const buildQuery = (applyOrgFilter: boolean) => {
+      let query = db
+        .from("tickets")
+        .select(TICKET_SELECT, { count: "exact" })
+        .is("archived_at", null);
 
-    if (orgId) query = query.eq("organization_id", orgId);
+      if (applyOrgFilter && orgId) query = query.eq("organization_id", orgId);
 
-    query = scopeTicketQuery(query, authed.user.id, authed.role);
+      query = scopeTicketQuery(query, authed.user.id, authed.role);
 
-    if (q.status) query = query.eq("status", q.status);
-    if (q.priority) query = query.eq("priority", q.priority);
-    if (q.category) query = query.eq("category", q.category);
-    if (q.assignee_id) query = query.eq("assignee_id", q.assignee_id);
-    if (q.requester_id) query = query.eq("requester_id", q.requester_id);
-    if (q.search) {
-      const term = q.search.replace(/[%_,()]/g, " ").trim();
-      if (term) query = query.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
+      if (q.status) query = query.eq("status", q.status);
+      if (q.priority) query = query.eq("priority", q.priority);
+      if (q.category) query = query.eq("category", q.category);
+      if (q.assignee_id) query = query.eq("assignee_id", q.assignee_id);
+      if (q.requester_id) query = query.eq("requester_id", q.requester_id);
+      if (q.search) {
+        const term = q.search.replace(/[%_,()]/g, " ").trim();
+        if (term) query = query.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
+      }
+
+      return query
+        .order(q.sort, { ascending: q.order === "asc" })
+        .order("created_at", { ascending: false })
+        .range((q.page - 1) * q.size, q.page * q.size - 1);
+    };
+
+    let result = await buildQuery(Boolean(orgId));
+    if (isMissingOrganizationColumn(result.error)) {
+      result = await buildQuery(false);
     }
-
-    query = query
-      .order(q.sort, { ascending: q.order === "asc" })
-      .order("created_at", { ascending: false })
-      .range((q.page - 1) * q.size, q.page * q.size - 1);
-
-    const { data, count, error } = await query;
-    if (error) throw new ApiError(400, error.message);
+    if (result.error) throw new ApiError(400, result.error.message);
+    const { data, count } = result;
     res.json({ items: data ?? [], page: q.page, size: q.size, total: count ?? 0 });
   } catch (err) {
     next(err);
