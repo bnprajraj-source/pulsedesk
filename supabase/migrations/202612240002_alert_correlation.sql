@@ -1,4 +1,4 @@
-create index alerts_active_correlation_idx
+create index if not exists alerts_active_correlation_idx
   on public.alerts (opened_at desc, server_id, incident_id)
   where status in ('Open', 'Acknowledged', 'Escalated');
 

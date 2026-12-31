@@ -1,12 +1,17 @@
 -- Add source column to alerts table for metric origin tracking
 alter table public.alerts add column if not exists source text check (source in ('agent', 'probe', 'demo'));
 
+-- Replace the 6-argument version of raise_correlated_alert with a single
+-- 7-argument version (p_source defaults to 'demo' so existing callers that
+-- omit p_source keep working without creating an ambiguous overload).
+drop function if exists public.raise_correlated_alert(uuid, text, text, public.priority_level, text, integer);
+
 -- Update the raise_correlated_alert function to accept and store source
 create or replace function public.raise_correlated_alert(
   p_server_id uuid,
   p_server_name text,
   p_alert_type text,
-  p_severity pulsedesk.priority_level,
+  p_severity public.priority_level,
   p_message text,
   p_correlation_window_seconds integer default 600,
   p_source text default 'demo'
@@ -27,6 +32,7 @@ declare
   v_incident_created boolean := false;
   v_correlation_reason text := 'no_active_incident';
   v_related_server_id uuid;
+  v_related_server_ids uuid[];
   v_organization_id uuid;
 begin
   -- Validate inputs
@@ -40,21 +46,22 @@ begin
     raise exception 'Invalid alert correlation input';
   end if;
 
-  -- Get the organization from the server
-  select organization_id into v_organization_id from public.servers where id = p_server_id;
-
-  if v_organization_id is null then
-    raise exception 'Server is not associated with any organization';
+  -- Get the organization from the server. Servers without an organization
+  -- (legacy single-tenant data) are correlated within the NULL organization
+  -- instead of failing, preserving the original behaviour.
+  select s.organization_id into v_organization_id from public.servers s where s.id = p_server_id;
+  if not found then
+    raise exception 'Server % not found', p_server_id;
   end if;
 
   perform pg_advisory_xact_lock(hashtext('pulsedesk.alert-correlation'));
 
-  -- Check for duplicate alert within the correlation window, scoped to organization
+  -- Check for duplicate alert, scoped to the same organization (NULL-safe)
   select *
     into v_alert
     from public.alerts
    where server_id = p_server_id
-     and organization_id = v_organization_id
+     and organization_id is not distinct from v_organization_id
      and alert_type = p_alert_type
      and status in ('Open', 'Acknowledged', 'Escalated')
    order by opened_at desc
@@ -85,34 +92,34 @@ begin
             or edge.dependency_service_id = current_resource.resource_id
           )
         )
-    cross join lateral (
-      select
-        case
-          when current_resource.resource_type = 'server'
-            and edge.dependent_server_id = current_resource.resource_id
-            then case when edge.dependency_server_id is null then 'service' else 'server' end
-          when current_resource.resource_type = 'service'
-            and edge.dependent_service_id = current_resource.resource_id
-            then case when edge.dependency_server_id is null then 'service' else 'server' end
-          when current_resource.resource_type = 'server'
-            and edge.dependent_server_id = current_resource.resource_id
-            then case when edge.dependent_server_id is null then 'service' else 'server' end
-          else case when edge.dependent_server_id is null then 'service' else 'server' end
-        end::text as resource_type,
-        case
-          when current_resource.resource_type = 'server'
-            and edge.dependent_server_id = current_resource.resource_id
-            then coalesce(edge.dependency_server_id, edge.dependency_service_id)
-          when current_resource.resource_type = 'service'
-            and edge.dependent_service_id = current_resource.resource_id
-            then coalesce(edge.dependent_server_id, edge.dependency_service_id)
-          when current_resource.resource_type = 'server'
-            and edge.dependent_server_id = current_resource.resource_id
-            then coalesce(edge.dependent_server_id, edge.dependency_service_id)
-          else coalesce(edge.dependent_server_id, edge.dependency_service_id)
-        end as resource_id
-    ) as next_resource
-   where next_resource.resource_id is not null
+      cross join lateral (
+        select
+          case
+            when current_resource.resource_type = 'server'
+              and edge.dependent_server_id = current_resource.resource_id
+              then case when edge.dependency_server_id is null then 'service' else 'server' end
+            when current_resource.resource_type = 'service'
+              and edge.dependent_service_id = current_resource.resource_id
+              then case when edge.dependency_server_id is null then 'service' else 'server' end
+            when current_resource.resource_type = 'server'
+              and edge.dependency_server_id = current_resource.resource_id
+              then case when edge.dependent_server_id is null then 'service' else 'server' end
+            else case when edge.dependent_server_id is null then 'service' else 'server' end
+          end::text as resource_type,
+          case
+            when current_resource.resource_type = 'server'
+              and edge.dependent_server_id = current_resource.resource_id
+              then coalesce(edge.dependency_server_id, edge.dependency_service_id)
+            when current_resource.resource_type = 'service'
+              and edge.dependent_service_id = current_resource.resource_id
+              then coalesce(edge.dependency_server_id, edge.dependency_service_id)
+            when current_resource.resource_type = 'server'
+              and edge.dependency_server_id = current_resource.resource_id
+              then coalesce(edge.dependent_server_id, edge.dependent_service_id)
+            else coalesce(edge.dependent_server_id, edge.dependent_service_id)
+          end as resource_id
+      ) as next_resource
+     where next_resource.resource_id is not null
   )
   select coalesce(
     array_agg(distinct resource_id) filter (where resource_type = 'server'),
@@ -121,22 +128,21 @@ begin
     into v_related_server_ids
     from linked_resources;
 
-  -- Filter related servers/incidents by organization
-  v_related_server_ids := array(
-    select unnest(v_related_server_ids) 
-    from public.servers s 
-    where s.organization_id = v_organization_id
-    and s.id = unnest(v_related_server_ids)
-  );
+  -- Keep only servers from the same organization (NULL-org servers stay together).
+  select coalesce(array_agg(s.id), array[]::uuid[])
+    into v_related_server_ids
+    from public.servers s
+   where s.id = any(v_related_server_ids)
+     and s.organization_id is not distinct from v_organization_id;
 
-  -- Check for existing incident in the same organization
-  select id
+  -- Check for an existing incident for this server in the same organization
+  select i.id
     into v_incident_id
-    from public.incidents
-   where server_id = p_server_id
-    and organization_id = v_organization_id
-    and status in ('Investigating', 'Identified', 'Monitoring')
-   order by started_at desc
+    from public.incidents i
+   where i.server_id = p_server_id
+     and i.organization_id is not distinct from v_organization_id
+     and i.status in ('Investigating', 'Identified', 'Monitoring')
+   order by i.started_at desc
    limit 1;
 
   if found then
@@ -149,14 +155,14 @@ begin
       from public.alerts as alert
       join public.incidents as incident on incident.id = alert.incident_id
      where alert.server_id = any(v_related_server_ids)
-      and alert.organization_id = v_organization_id
-      and alert.server_id <> p_server_id
-      and alert.status in ('Open', 'Acknowledged', 'Escalated')
-      and alert.opened_at >= now() - make_interval(secs => p_correlation_window_seconds)
-      and incident.status in ('Investigating', 'Identified', 'Monitoring')
-      and incident.organization_id = v_organization_id
-    order by alert.opened_at desc, incident.started_at desc
-    limit 1;
+       and alert.organization_id is not distinct from v_organization_id
+       and alert.server_id <> p_server_id
+       and alert.status in ('Open', 'Acknowledged', 'Escalated')
+       and alert.opened_at >= now() - make_interval(secs => p_correlation_window_seconds)
+       and incident.status in ('Investigating', 'Identified', 'Monitoring')
+       and incident.organization_id is not distinct from v_organization_id
+     order by alert.opened_at desc, incident.started_at desc
+     limit 1;
 
     if found then
       v_correlation_reason := 'registered_dependency';
@@ -182,16 +188,15 @@ begin
   -- Link existing alerts to the incident if within correlation window and same org
   if v_incident_id is not null then
     update public.alerts
-       set incident_id = v_incident_id,
-           organization_id = v_organization_id
+       set incident_id = v_incident_id
      where incident_id is null
        and server_id = any(v_related_server_ids)
-       and organization_id = v_organization_id
+       and organization_id is not distinct from v_organization_id
        and status in ('Open', 'Acknowledged', 'Escalated')
        and opened_at >= now() - make_interval(secs => p_correlation_window_seconds);
   end if;
 
-  -- Insert the new alert scoped to organization with source
+  -- Insert the new alert scoped to the same organization with source
   insert into public.alerts (server_id, incident_id, alert_type, severity, message, status, organization_id, source)
   values (p_server_id, v_incident_id, p_alert_type, p_severity, p_message, 'Open', v_organization_id, p_source)
   returning * into v_alert;
@@ -201,9 +206,9 @@ begin
 end;
 $$;
 
-revoke all on function public.raise_correlated_alert(uuid, text, text, priority_level, text, integer, text)
+revoke all on function public.raise_correlated_alert(uuid, text, text, public.priority_level, text, integer, text)
   from public, anon, authenticated;
-grant execute on function public.raise_correlated_alert(uuid, text, text, priority_level, text, integer, text)
+grant execute on function public.raise_correlated_alert(uuid, text, text, public.priority_level, text, integer, text)
   to service_role;
 
 comment on column public.alerts.source is 'Metric source: agent, probe, or demo';

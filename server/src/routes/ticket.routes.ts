@@ -66,8 +66,9 @@ router.get("/", validate(ticketQuerySchema, "query"), async (req, res, next) => 
     let query = db
       .from("tickets")
       .select(TICKET_SELECT, { count: "exact" })
-      .eq("organization_id", orgId)
       .is("archived_at", null);
+
+    if (orgId) query = query.eq("organization_id", orgId);
 
     query = scopeTicketQuery(query, authed.user.id, authed.role);
 

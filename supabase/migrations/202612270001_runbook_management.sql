@@ -30,14 +30,20 @@ create table if not exists public.runbook_requests (
 alter table public.runbook_requests enable row level security;
 
 -- Policy: admins can read all runbook requests
-create policy runbook_requests_read on public.runbook_requests for select using (pulsedesk_current_role() = 'ADMIN');
--- Policy: admins and engineers can create runbook requests
+drop policy if exists runbook_requests_read on public.runbook_requests;
+create policy runbook_requests_read on public.runbook_requests for select
+  using (pulsedesk_current_role() = 'ADMIN');
+-- Policy: admins and engineers can create runbook requests for themselves
+drop policy if exists runbook_requests_insert on public.runbook_requests;
 create policy runbook_requests_insert on public.runbook_requests for insert with check (
   pulsedesk_current_role() in ('ADMIN', 'ENGINEER')
   and requested_by = auth.uid()
 );
 -- Policy: admins can update runbook requests
-create policy runbook_requests_update on public.runbook_requests for update using (pulsedesk_current_role() = 'ADMIN');
+drop policy if exists runbook_requests_update on public.runbook_requests;
+create policy runbook_requests_update on public.runbook_requests for update
+  using (pulsedesk_current_role() = 'ADMIN')
+  with check (pulsedesk_current_role() = 'ADMIN');
 
 -- Grant privileges
 grant all on public.runbook_requests to service_role;
